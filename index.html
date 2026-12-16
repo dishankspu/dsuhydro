@@ -260,7 +260,7 @@
       <!-- SVG Schematic Canvas -->
       <div id="canvasWrapper" class="flex-1 relative cad-canvas-bg overflow-hidden cursor-grab active:cursor-grabbing">
         <!-- BIG START ACTIVITY OVERLAY BEFORE STUDENT BEGINS -->
-        <div id="startActivityOverlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-30 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div id="startActivityOverlay" ontouchstart="event.stopPropagation()" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-30 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
           <div class="bg-slate-900 border-2 border-amber-400/70 rounded-3xl max-w-lg w-full p-5 sm:p-7 text-center shadow-2xl space-y-4 sm:space-y-5 my-auto">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/50 text-xs font-extrabold text-amber-300">
               <span>Created by Dishank Upadhyay</span>
@@ -283,7 +283,7 @@
                 <div id="overlaySeqTarget" class="font-mono text-xs sm:text-sm font-extrabold text-amber-300">A+ → B+ → B- → A-</div>
               </div>
             </div>
-            <button onclick="startStudentActivity()"
+            <button onclick="startStudentActivity()" ontouchend="event.preventDefault(); event.stopPropagation(); startStudentActivity();"
               class="w-full py-3.5 sm:py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-slate-950 font-extrabold text-base sm:text-lg tracking-wide shadow-xl transform hover:scale-[1.01] active:scale-[0.99] transition cursor-pointer flex items-center justify-center gap-2.5">
               <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
               <span>START ACTIVITY &amp; TIMER</span>
@@ -310,19 +310,19 @@
 
         <!-- Bottom Legend -->
         <!-- Floating Mobile/Touch Quick-Delete, Nudge & Edit Pill when a Part or Wire is Selected -->
-        <div id="floatingSelectionBar" class="hidden absolute top-2.5 left-2.5 right-2.5 sm:left-auto sm:right-3 bg-slate-950/95 backdrop-blur border border-sky-500/70 rounded-2xl px-2.5 py-2 shadow-2xl z-20 flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
+        <div id="floatingSelectionBar" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" class="hidden absolute top-2.5 left-2.5 right-2.5 sm:left-auto sm:right-3 bg-slate-950/95 backdrop-blur border border-sky-500/70 rounded-2xl px-2.5 py-2 shadow-2xl z-20 flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
           <span id="floatingSelName" class="text-xs font-mono font-bold text-sky-300 max-w-[95px] truncate px-1">Selected</span>
           <div id="floatingNudgeGroup" class="flex items-center gap-1">
-            <button onclick="nudgeSelected(-20, 0)" title="Move Left" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer">◀</button>
-            <button onclick="nudgeSelected(0, -20)" title="Move Up" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer">▲</button>
-            <button onclick="nudgeSelected(0, 20)" title="Move Down" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer">▼</button>
-            <button onclick="nudgeSelected(20, 0)" title="Move Right" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer">▶</button>
+            <button type="button" onclick="nudgeSelected(-20, 0)" title="Move Left" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-sky-600 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer">◀</button>
+            <button type="button" onclick="nudgeSelected(0, -20)" title="Move Up" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-sky-600 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer">▲</button>
+            <button type="button" onclick="nudgeSelected(0, 20)" title="Move Down" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-sky-600 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer">▼</button>
+            <button type="button" onclick="nudgeSelected(20, 0)" title="Move Right" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-sky-600 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer">▶</button>
           </div>
           <div class="flex items-center gap-1.5">
-            <button onclick="openSelectedInspector()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-amber-300 cursor-pointer">
+            <button type="button" onclick="openSelectedInspector()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-amber-300 cursor-pointer">
               ⚙ Tag
             </button>
-            <button onclick="deleteSelected()" class="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-extrabold text-white shadow cursor-pointer flex items-center gap-1">
+            <button type="button" onclick="deleteSelected()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-xs font-extrabold text-white shadow cursor-pointer flex items-center gap-1">
               <span>🗑 Delete</span>
             </button>
           </div>
@@ -1280,7 +1280,11 @@ function renderComponents() {
          ontouchstart="handleCompTouchStart('${comp.id}', event)"
          ontouchend="handleCompTouchEnd('${comp.id}', event)"
          class="cursor-pointer">
-        ${isSelected ? `<rect x="-5" y="-5" width="${def.width + 10}" height="${def.height + 10}" rx="6" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="1.8" stroke-dasharray="4 3"/>` : ''}
+        <rect x="-4" y="-4" width="${def.width + 8}" height="${def.height + 8}" rx="6"
+              fill="${isSelected ? 'rgba(56,189,248,0.12)' : 'rgba(255,255,255,0.001)'}"
+              stroke="${isSelected ? '#0284c7' : 'none'}"
+              stroke-width="${isSelected ? '1.8' : '0'}"
+              ${isSelected ? 'stroke-dasharray="4 3"' : ''}/>
         ${drawComponentSymbol(comp)}
       </g>
     `;
@@ -1775,6 +1779,7 @@ const canvasWrapper = document.getElementById('canvasWrapper');
 let lastPinchDist = null;
 
 canvasWrapper.addEventListener('mousedown', (e) => {
+  if (e.target.closest('#floatingSelectionBar') || e.target.closest('#startActivityOverlay')) return;
   if (appState.connectingFrom) {
     cancelActiveWiring();
     return;
@@ -1788,6 +1793,7 @@ canvasWrapper.addEventListener('mousedown', (e) => {
 });
 
 canvasWrapper.addEventListener('touchstart', (e) => {
+  if (e.target.closest('#floatingSelectionBar') || e.target.closest('#startActivityOverlay')) return;
   if (e.touches.length === 2) {
     isPanning = false;
     draggingComp = null;
@@ -1827,8 +1833,8 @@ window.addEventListener('mousemove', (e) => {
   mousePosWorld = screenToWorld(e.clientX, e.clientY);
 
   if (draggingComp && appState.mode === 'edit') {
-    draggingComp.x = Math.round((mousePosWorld.x - dragOffset.x) / GRID_SIZE) * GRID_SIZE;
-    draggingComp.y = Math.round((mousePosWorld.y - dragOffset.y) / GRID_SIZE) * GRID_SIZE;
+    draggingComp.x = Math.round(mousePosWorld.x - dragOffset.x);
+    draggingComp.y = Math.round(mousePosWorld.y - dragOffset.y);
     renderAll();
   } else if (isPanning) {
     appState.view.panX = e.clientX - panStart.x;
@@ -1861,15 +1867,15 @@ window.addEventListener('touchmove', (e) => {
 
   if (draggingComp && appState.mode === 'edit') {
     if (e.cancelable) e.preventDefault();
-    // 12px dead-zone prevents accidental micro-drags when tapping a component to select/delete
+    // 8px dead-zone distinguishes a quick tap from an intentional drag
     if (!touchHasMoved && touchStartClient) {
-      if (Math.hypot(touch.clientX - touchStartClient.x, touch.clientY - touchStartClient.y) < 12) {
+      if (Math.hypot(touch.clientX - touchStartClient.x, touch.clientY - touchStartClient.y) < 8) {
         return;
       }
       touchHasMoved = true;
     }
-    draggingComp.x = Math.round((mousePosWorld.x - dragOffset.x) / GRID_SIZE) * GRID_SIZE;
-    draggingComp.y = Math.round((mousePosWorld.y - dragOffset.y) / GRID_SIZE) * GRID_SIZE;
+    draggingComp.x = Math.round(mousePosWorld.x - dragOffset.x);
+    draggingComp.y = Math.round(mousePosWorld.y - dragOffset.y);
     renderAll();
   } else if (isPanning) {
     if (e.cancelable) e.preventDefault();
@@ -1880,11 +1886,21 @@ window.addEventListener('touchmove', (e) => {
 }, { passive: false });
 
 window.addEventListener('mouseup', () => {
+  if (draggingComp && appState.mode === 'edit') {
+    draggingComp.x = Math.round(draggingComp.x / 10) * 10;
+    draggingComp.y = Math.round(draggingComp.y / 10) * 10;
+    renderAll();
+  }
   draggingComp = null;
   isPanning = false;
 });
 
 window.addEventListener('touchend', () => {
+  if (draggingComp && appState.mode === 'edit' && touchHasMoved) {
+    draggingComp.x = Math.round(draggingComp.x / 10) * 10;
+    draggingComp.y = Math.round(draggingComp.y / 10) * 10;
+    renderAll();
+  }
   draggingComp = null;
   touchStartClient = null;
   touchHasMoved = false;
@@ -2327,18 +2343,23 @@ function selectChallenge(taskId) {
   document.getElementById('overlaySeqTarget').textContent = task.sequenceLabel;
   document.getElementById('startActivityOverlay').classList.remove('hidden');
 
-  const badge = document.getElementById('attemptStatusBadge');
-  badge.textContent = 'Ready';
-  badge.className = 'px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold shrink-0';
-
-  loadTaskStarterBase();
   updateTimerDisplay();
+  loadTaskStarterBase();
 }
 
-function startStudentActivity() {
+function startStudentActivity(e) {
+  if (e) {
+    e.stopPropagation();
+    if (e.cancelable) e.preventDefault();
+  }
+  if (appState.activityStarted && appState.timerRunning) return;
   appState.activityStarted = true;
   appState.timerRunning = true;
-  document.getElementById('startActivityOverlay').classList.add('hidden');
+  const overlay = document.getElementById('startActivityOverlay');
+  if (overlay) overlay.classList.add('hidden');
+  if (window.innerWidth < 1280) {
+    switchMobilePane('canvas');
+  }
   const badge = document.getElementById('attemptStatusBadge');
   badge.textContent = 'In Progress';
   badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold shrink-0';
