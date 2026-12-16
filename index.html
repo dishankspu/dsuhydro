@@ -306,6 +306,17 @@
           <span class="hidden sm:inline"><b class="text-emerald-400">Sensors:</b> S1/S2 on Cyl 1A • S3/S4 on Cyl 2A</span>
         </div>
 
+        <!-- Floating Mobile/Touch Quick-Delete & Edit Pill when a Part or Wire is Selected -->
+        <div id="floatingSelectionBar" class="hidden absolute top-3 right-3 bg-slate-950/95 backdrop-blur border border-sky-500/60 rounded-2xl px-3 py-2 shadow-2xl z-20 flex items-center gap-2">
+          <span id="floatingSelName" class="text-xs font-mono font-bold text-sky-300 max-w-[110px] truncate">Selected</span>
+          <button onclick="openSelectedInspector()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-amber-300 cursor-pointer">
+            ⚙ Edit
+          </button>
+          <button onclick="deleteSelected()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-extrabold text-white shadow cursor-pointer flex items-center gap-1">
+            <span>🗑 Delete</span>
+          </button>
+        </div>
+
         <div id="portTooltip" class="hidden absolute pointer-events-none bg-slate-950 text-white text-[11px] font-mono px-2 py-1 rounded shadow-lg border border-slate-600 z-30"></div>
       </div>
     </main>
@@ -1210,7 +1221,7 @@ function renderConnections() {
     if (isSelected) {
       html += `<path d="${d}" fill="none" stroke="#38bdf8" stroke-width="7" stroke-opacity="0.45" stroke-linecap="round"/>`;
     }
-    html += `<path d="${d}" fill="none" stroke="transparent" stroke-width="14" class="cursor-pointer" onclick="selectConnection('${conn.id}', event)"/>`;
+    html += `<path d="${d}" fill="none" stroke="transparent" stroke-width="24" class="cursor-pointer" onclick="selectConnection('${conn.id}', event)" ontouchstart="selectConnection('${conn.id}', event)"/>`;
     html += `<path d="${d}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none ${animClass}"/>`;
   });
 
@@ -1224,163 +1235,161 @@ function renderComponents() {
   appState.components.forEach(comp => {
     const def = CATALOG_MAP[comp.type];
     const isSelected = appState.selectedType === 'comp' && appState.selectedId === comp.id;
-    const st = comp.state || {};
-
-    html += `<g transform="translate(${comp.x}, ${comp.y})"
-      onmousedown="handleCompMouseDown('${comp.id}', event)"
-      onmouseup="handleCompMouseUp('${comp.id}')"
-      ontouchstart="handleCompTouchStart('${comp.id}', event)"
-      ontouchend="handleCompMouseUp('${comp.id}')"
-      class="cursor-pointer">`;
-    if (isSelected) {
-      html += `<rect x="-5" y="-5" width="${def.width + 10}" height="${def.height + 10}" rx="8" fill="rgba(14,165,233,0.12)" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="4 3"/>`;
-    }
-    html += drawComponentSymbol(comp, def, st);
-    const labelText = comp.props.label || '';
-    if (labelText && comp.type !== 'dc_24v' && comp.type !== 'dc_0v') {
-      html += `<text x="-6" y="${def.height / 2 + 4}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0f172a">${labelText}</text>`;
-    }
-    html += `</g>`;
+    html += `
+      <g transform="translate(${comp.x}, ${comp.y})"
+         onmousedown="handleCompMouseDown('${comp.id}', event)"
+         onmouseup="handleCompMouseUp('${comp.id}', event)"
+         ontouchstart="handleCompTouchStart('${comp.id}', event)"
+         ontouchend="handleCompTouchEnd('${comp.id}', event)"
+         class="cursor-pointer">
+        ${isSelected ? `<rect x="-5" y="-5" width="${def.width + 10}" height="${def.height + 10}" rx="6" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="1.8" stroke-dasharray="4 3"/>` : ''}
+        ${drawComponentSymbol(comp)}
+      </g>
+    `;
   });
 
   layer.innerHTML = html;
 }
 
-function drawComponentSymbol(comp, def, st) {
+function drawComponentSymbol(comp) {
+  const st = comp.state || {};
   const isRun = appState.mode === 'run';
 
   switch (comp.type) {
     case 'hydraulic_pump': {
       return `
-        <rect x="4" y="6" width="72" height="58" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8" stroke-dasharray="4 2"/>
-        <circle cx="20" cy="34" r="12" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
-        <polygon points="20,23 15,31 25,31" fill="#ea580c"/>
-        <line x1="20" y1="0" x2="20" y2="22" stroke="#0f172a" stroke-width="2"/>
-        <line x1="20" y1="46" x2="20" y2="56" stroke="#0f172a" stroke-width="2"/>
-        <polyline points="46,48 46,58 70,58 70,48" fill="none" stroke="#1d4ed8" stroke-width="2"/>
-        <line x1="60" y1="0" x2="60" y2="54" stroke="#1d4ed8" stroke-width="2"/>
-        <text x="40" y="16" text-anchor="middle" font-family="JetBrains Mono" font-size="8.5" font-weight="700" fill="#ea580c">${comp.props.pressure || 60}bar</text>
+        <rect x="6" y="14" width="68" height="52" rx="4" fill="#fff7ed" stroke="#9a3412" stroke-width="1.6" stroke-dasharray="4 2"/>
+        <circle cx="24" cy="36" r="12" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+        <polygon points="24,25 20,32 28,32" fill="#0f172a"/>
+        <line x1="20" y1="0" x2="20" y2="24" stroke="#0f172a" stroke-width="2"/>
+        <line x1="20" y1="48" x2="20" y2="56" stroke="#0f172a" stroke-width="2"/>
+        <polyline points="52,48 52,58 68,58 68,48" fill="none" stroke="#0f172a" stroke-width="2"/>
+        <line x1="60" y1="0" x2="60" y2="54" stroke="#0f172a" stroke-width="2"/>
+        <text x="4" y="10" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#9a3412">${comp.props.label || '0Z1'} (${comp.props.pressure || 60}bar)</text>
       `;
     }
 
     case 'cyl_double': {
       const stroke = Number(comp.props.stroke) || 100;
-      const pos = isRun ? (st.position || 0) : 0;
-      const ratio = Math.min(1, Math.max(0, pos / stroke));
-      const pistonX = 14 + ratio * 84;
-      const s1Active = pos <= 2.0;
-      const s2Active = pos >= stroke - 2.0;
+      const ratio = Math.max(0, Math.min(1, (st.position || 0) / stroke));
+      const pistonX = 12 + ratio * 92;
+      const s1Active = isRun && ratio <= 0.02;
+      const s2Active = isRun && ratio >= 0.98;
       return `
-        <rect x="10" y="-12" width="22" height="12" rx="2" fill="${s1Active ? '#22c55e' : '#e2e8f0'}" stroke="#0f172a" stroke-width="1.2"/>
-        <text x="21" y="-3" text-anchor="middle" font-family="JetBrains Mono" font-size="8" font-weight="700" fill="#0f172a">${comp.props.s1Tag || 'S1'}</text>
-        <rect x="108" y="-12" width="22" height="12" rx="2" fill="${s2Active ? '#22c55e' : '#e2e8f0'}" stroke="#0f172a" stroke-width="1.2"/>
-        <text x="119" y="-3" text-anchor="middle" font-family="JetBrains Mono" font-size="8" font-weight="700" fill="#0f172a">${comp.props.s2Tag || 'S2'}</text>
-        <rect x="10" y="12" width="120" height="36" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
-        <rect x="12" y="14" width="${Math.max(2, pistonX - 12)}" height="32" fill="${(st.pressureA || 0) > 1 ? 'rgba(234,88,12,0.28)' : 'rgba(29,78,216,0.12)'}"/>
-        <rect x="${pistonX}" y="13" width="8" height="34" fill="#475569" stroke="#0f172a" stroke-width="1.5"/>
-        <rect x="${pistonX + 8}" y="26" width="52" height="8" fill="#94a3b8" stroke="#0f172a" stroke-width="1.5"/>
-        <line x1="20" y1="48" x2="20" y2="60" stroke="#0f172a" stroke-width="2"/>
-        <line x1="120" y1="48" x2="120" y2="60" stroke="#0f172a" stroke-width="2"/>
-        <text x="70" y="57" text-anchor="middle" font-family="JetBrains Mono" font-size="8.5" font-weight="700" fill="#334155">${Math.round(pos)}/${stroke}mm</text>
+        <rect x="10" y="-14" width="22" height="12" rx="2" fill="${s1Active ? '#22c55e' : '#e2e8f0'}" stroke="#0f172a" stroke-width="1.2"/>
+        <text x="21" y="-5" text-anchor="middle" font-size="8" font-family="JetBrains Mono" font-weight="bold" fill="${s1Active ? '#fff' : '#0f172a'}">${comp.props.s1Tag || 'S1'}</text>
+        <rect x="102" y="-14" width="22" height="12" rx="2" fill="${s2Active ? '#22c55e' : '#e2e8f0'}" stroke="#0f172a" stroke-width="1.2"/>
+        <text x="113" y="-5" text-anchor="middle" font-size="8" font-family="JetBrains Mono" font-weight="bold" fill="${s2Active ? '#fff' : '#0f172a'}">${comp.props.s2Tag || 'S2'}</text>
+        <rect x="10" y="6" width="120" height="36" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+        <rect x="11" y="7" width="${Math.max(0, pistonX - 11)}" height="34" fill="${isRun && st.pressureA > 1 ? '#fed7aa' : '#f1f5f9'}"/>
+        <rect x="${pistonX + 8}" y="7" width="${Math.max(0, 129 - (pistonX + 8))}" height="34" fill="${isRun && st.pressureB > 1 ? '#fed7aa' : '#f1f5f9'}"/>
+        <rect x="${pistonX}" y="7" width="8" height="34" fill="#334155" stroke="#0f172a" stroke-width="1.4"/>
+        <rect x="${pistonX + 8}" y="20" width="54" height="8" fill="#64748b" stroke="#0f172a" stroke-width="1.4"/>
+        <rect x="${pistonX + 62}" y="15" width="6" height="18" rx="1" fill="#0f172a"/>
+        <line x1="20" y1="42" x2="20" y2="60" stroke="#0f172a" stroke-width="2"/>
+        <line x1="120" y1="42" x2="120" y2="60" stroke="#0f172a" stroke-width="2"/>
+        <text x="-4" y="28" text-anchor="end" font-size="10" font-family="JetBrains Mono" font-weight="bold" fill="#0f172a">${comp.props.label || '1A'}</text>
+        <text x="70" y="55" text-anchor="middle" font-size="9" font-family="JetBrains Mono" fill="#475569">${Math.round(st.position || 0)}/${stroke}mm</text>
       `;
     }
 
     case 'valve_4_2_sol': {
-      const act = st.spoolPos === 1;
-      const solLabel = comp.props.solA || 'Y1';
+      const active = isRun && st.spoolPos === 1;
       return `
-        <rect x="2" y="18" width="23" height="24" fill="${act ? '#fecaca' : '#f1f5f9'}" stroke="#0f172a" stroke-width="1.5"/>
-        <line x1="6" y1="42" x2="21" y2="18" stroke="#0f172a" stroke-width="1.5"/>
-        <text x="13" y="13" text-anchor="middle" font-family="JetBrains Mono" font-size="9" font-weight="700" fill="#dc2626">${solLabel}</text>
-        <rect x="25" y="12" width="30" height="36" fill="${act ? '#ffedd5' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>
-        <line x1="35" y1="48" x2="35" y2="12" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <line x1="45" y1="12" x2="45" y2="48" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <rect x="55" y="12" width="30" height="36" fill="${!act ? '#e0f2fe' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>
-        <line x1="65" y1="48" x2="75" y2="12" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <line x1="75" y1="48" x2="65" y2="12" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <polyline points="85,30 89,22 93,38 97,22 101,38 105,30" fill="none" stroke="#0f172a" stroke-width="1.6"/>
+        <rect x="0" y="20" width="24" height="20" fill="${active ? '#fecaca' : '#f8fafc'}" stroke="#0f172a" stroke-width="1.5"/>
+        <line x1="4" y1="40" x2="20" y2="20" stroke="#0f172a" stroke-width="1.5"/>
+        <text x="12" y="15" text-anchor="middle" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#dc2626">${comp.props.solA || 'Y1'}</text>
+        <rect x="24" y="12" width="32" height="36" fill="${active ? '#dbeafe' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>
+        <line x1="34" y1="48" x2="34" y2="12" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arrow-dark)"/>
+        <line x1="46" y1="12" x2="46" y2="48" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arrow-dark)"/>
+        <rect x="56" y="12" width="32" height="36" fill="${!active ? '#dbeafe' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>
+        <line x1="66" y1="48" x2="78" y2="12" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arrow-dark)"/>
+        <line x1="78" y1="48" x2="66" y2="12" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arrow-dark)"/>
+        <polyline points="88,26 92,20 96,32 100,20 104,32 108,26" fill="none" stroke="#0f172a" stroke-width="1.6"/>
         <line x1="40" y1="0" x2="40" y2="12" stroke="#0f172a" stroke-width="2"/>
         <line x1="70" y1="0" x2="70" y2="12" stroke="#0f172a" stroke-width="2"/>
         <line x1="40" y1="48" x2="40" y2="60" stroke="#0f172a" stroke-width="2"/>
         <line x1="70" y1="48" x2="70" y2="60" stroke="#0f172a" stroke-width="2"/>
+        <text x="-4" y="34" text-anchor="end" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#0f172a">${comp.props.label || '1V1'}</text>
       `;
     }
 
     case 'valve_4_3_double_sol': {
-      const sp = st.spoolPos || 0;
-      const solA = comp.props.solA || 'Y1';
-      const solB = comp.props.solB || 'Y2';
+      const pos = isRun ? (st.spoolPos || 0) : 0;
       return `
-        <rect x="0" y="18" width="20" height="24" fill="${sp === 1 ? '#fecaca' : '#f1f5f9'}" stroke="#0f172a" stroke-width="1.5"/>
-        <line x1="3" y1="42" x2="17" y2="18" stroke="#0f172a" stroke-width="1.5"/>
-        <text x="10" y="13" text-anchor="middle" font-family="JetBrains Mono" font-size="9" font-weight="700" fill="#dc2626">${solA}</text>
-        <rect x="20" y="12" width="30" height="36" fill="${sp === 1 ? '#ffedd5' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>
+        <rect x="0" y="20" width="22" height="20" fill="${pos === 1 ? '#fecaca' : '#f8fafc'}" stroke="#0f172a" stroke-width="1.5"/>
+        <line x1="3" y1="40" x2="19" y2="20" stroke="#0f172a" stroke-width="1.5"/>
+        <text x="11" y="15" text-anchor="middle" font-size="8" font-family="JetBrains Mono" font-weight="bold" fill="#dc2626">${comp.props.solA || 'Y1'}</text>
+        <rect x="22" y="12" width="28" height="36" fill="${pos === 1 ? '#dbeafe' : '#ffffff'}" stroke="#0f172a" stroke-width="1.6"/>
         <line x1="30" y1="48" x2="30" y2="12" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <line x1="40" y1="12" x2="40" y2="48" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <rect x="50" y="12" width="30" height="36" fill="${sp === 0 ? '#e0f2fe' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>
-        <line x1="56" y1="20" x2="64" y2="20" stroke="#0f172a" stroke-width="1.5"/>
-        <line x1="66" y1="20" x2="74" y2="20" stroke="#0f172a" stroke-width="1.5"/>
-        <line x1="56" y1="40" x2="64" y2="40" stroke="#0f172a" stroke-width="1.5"/>
-        <line x1="66" y1="40" x2="74" y2="40" stroke="#0f172a" stroke-width="1.5"/>
-        <rect x="80" y="12" width="30" height="36" fill="${sp === -1 ? '#ffedd5' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>
-        <line x1="90" y1="48" x2="100" y2="12" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <line x1="100" y1="48" x2="90" y2="12" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <rect x="110" y="18" width="20" height="24" fill="${sp === -1 ? '#fecaca' : '#f1f5f9'}" stroke="#0f172a" stroke-width="1.5"/>
-        <line x1="113" y1="42" x2="127" y2="18" stroke="#0f172a" stroke-width="1.5"/>
-        <text x="120" y="13" text-anchor="middle" font-family="JetBrains Mono" font-size="9" font-weight="700" fill="#dc2626">${solB}</text>
+        <line x1="42" y1="12" x2="42" y2="48" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
+        <rect x="50" y="12" width="30" height="36" fill="${pos === 0 ? '#dbeafe' : '#ffffff'}" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="55" y1="20" x2="62" y2="20" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="68" y1="20" x2="75" y2="20" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="55" y1="40" x2="62" y2="40" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="68" y1="40" x2="75" y2="40" stroke="#0f172a" stroke-width="1.6"/>
+        <rect x="80" y="12" width="28" height="36" fill="${pos === -1 ? '#dbeafe' : '#ffffff'}" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="87" y1="48" x2="101" y2="12" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
+        <line x1="101" y1="48" x2="87" y2="12" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
+        <rect x="108" y="20" width="22" height="20" fill="${pos === -1 ? '#fecaca' : '#f8fafc'}" stroke="#0f172a" stroke-width="1.5"/>
+        <line x1="111" y1="40" x2="127" y2="20" stroke="#0f172a" stroke-width="1.5"/>
+        <text x="119" y="15" text-anchor="middle" font-size="8" font-family="JetBrains Mono" font-weight="bold" fill="#dc2626">${comp.props.solB || 'Y2'}</text>
         <line x1="50" y1="0" x2="50" y2="12" stroke="#0f172a" stroke-width="2"/>
         <line x1="80" y1="0" x2="80" y2="12" stroke="#0f172a" stroke-width="2"/>
         <line x1="50" y1="48" x2="50" y2="60" stroke="#0f172a" stroke-width="2"/>
         <line x1="80" y1="48" x2="80" y2="60" stroke="#0f172a" stroke-width="2"/>
+        <text x="-4" y="34" text-anchor="end" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#0f172a">${comp.props.label || '1V1'}</text>
       `;
     }
 
     case 'flow_control': {
       return `
-        <rect x="6" y="10" width="42" height="40" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" stroke-dasharray="3 2"/>
-        <line x1="27" y1="0" x2="27" y2="60" stroke="#0f172a" stroke-width="2"/>
-        <path d="M 14 20 Q 22 30 14 40" fill="none" stroke="#0f172a" stroke-width="1.8"/>
-        <path d="M 24 20 Q 16 30 24 40" fill="none" stroke="#0f172a" stroke-width="1.8"/>
-        <line x1="10" y1="38" x2="28" y2="20" stroke="#0f172a" stroke-width="1.5" marker-end="url(#arrow-dark)"/>
-        <polyline points="27,15 39,15 39,45 27,45" fill="none" stroke="#0f172a" stroke-width="1.4"/>
-        <circle cx="39" cy="30" r="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
-        <text x="52" y="34" font-family="JetBrains Mono" font-size="8.5" font-weight="700" fill="#0369a1">${comp.props.opening || 35}%</text>
+        <rect x="6" y="10" width="42" height="40" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="27" y1="0" x2="27" y2="60" stroke="#0f172a" stroke-width="1.8"/>
+        <path d="M 16 20 Q 22 30 16 40" fill="none" stroke="#0f172a" stroke-width="1.6"/>
+        <path d="M 26 20 Q 20 30 26 40" fill="none" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="12" y1="38" x2="30" y2="20" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow-dark)"/>
+        <polyline points="27,14 40,14 40,46 27,46" fill="none" stroke="#0f172a" stroke-width="1.4"/>
+        <circle cx="40" cy="30" r="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+        <text x="52" y="26" font-size="8" font-family="JetBrains Mono" font-weight="bold" fill="#0f172a">${comp.props.label || '2V2'}</text>
+        <text x="52" y="37" font-size="8" font-family="JetBrains Mono" fill="#0284c7">${comp.props.opening || 35}%</text>
       `;
     }
 
     case 'relief_valve': {
       return `
         <rect x="14" y="14" width="32" height="32" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
-        <line x1="30" y1="16" x2="30" y2="44" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arrow-dark)"/>
-        <polyline points="30,6 10,6 10,28 14,28" fill="none" stroke="#0f172a" stroke-width="1.3" stroke-dasharray="3 2"/>
-        <polyline points="46,30 49,22 52,38 55,22 58,30" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+        <line x1="30" y1="18" x2="30" y2="42" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arrow-dark)"/>
+        <polyline points="46,24 50,18 54,30 58,18" fill="none" stroke="#0f172a" stroke-width="1.5"/>
         <line x1="30" y1="0" x2="30" y2="14" stroke="#0f172a" stroke-width="2"/>
         <line x1="30" y1="46" x2="30" y2="60" stroke="#0f172a" stroke-width="2"/>
+        <text x="10" y="34" text-anchor="end" font-size="8" font-family="JetBrains Mono" font-weight="bold" fill="#9a3412">${comp.props.setPressure || 55}bar</text>
       `;
     }
 
     case 'pressure_gauge': {
-      const pVal = isRun ? (st.measuredPressure || 0).toFixed(0) : '0';
+      const val = isRun ? (st.measuredPressure || 0).toFixed(1) : '0.0';
       return `
-        <circle cx="22" cy="20" r="16" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
-        <line x1="22" y1="36" x2="22" y2="50" stroke="#0f172a" stroke-width="2"/>
-        <text x="22" y="23" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" font-weight="800" fill="#ea580c">${pVal}</text>
+        <circle cx="22" cy="22" r="17" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+        <line x1="13" y1="31" x2="31" y2="13" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arrow-dark)"/>
+        <line x1="22" y1="39" x2="22" y2="50" stroke="#0f172a" stroke-width="2"/>
+        <text x="22" y="4" text-anchor="middle" font-size="8" font-family="JetBrains Mono" font-weight="bold" fill="#0f172a">${val}b</text>
       `;
     }
 
     case 'dc_24v': {
       return `
-        <rect x="4" y="6" width="32" height="22" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8"/>
-        <text x="20" y="20" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" font-weight="800" fill="#dc2626">+24V</text>
-        <line x1="20" y1="28" x2="20" y2="40" stroke="#dc2626" stroke-width="2"/>
+        <circle cx="20" cy="20" r="13" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+        <text x="20" y="23" text-anchor="middle" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#b91c1c">+24V</text>
+        <line x1="20" y1="33" x2="20" y2="40" stroke="#dc2626" stroke-width="2"/>
       `;
     }
 
     case 'dc_0v': {
       return `
-        <line x1="20" y1="0" x2="20" y2="14" stroke="#1e293b" stroke-width="2"/>
-        <rect x="4" y="14" width="32" height="20" rx="4" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
-        <text x="20" y="27" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" font-weight="800" fill="#0f172a">0V</text>
+        <circle cx="20" cy="20" r="13" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+        <text x="20" y="23" text-anchor="middle" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#1e40af">0V</text>
+        <line x1="20" y1="0" x2="20" y2="7" stroke="#1d4ed8" stroke-width="2"/>
       `;
     }
 
@@ -1397,69 +1406,80 @@ function drawComponentSymbol(comp, def, st) {
           ? `<line x1="22" y1="18" x2="22" y2="42" stroke="#dc2626" stroke-width="2.5"/>`
           : `<line x1="12" y1="20" x2="22" y2="42" stroke="#0f172a" stroke-width="2"/>`
         }
-        ${comp.type === 'elec_pb_no' ? `<polyline points="6,26 12,26 12,34 6,34" fill="none" stroke="#0284c7" stroke-width="1.5"/>` : ''}
-        ${comp.type === 'elec_limit_no' ? `<circle cx="13" cy="24" r="3" fill="none" stroke="#16a34a" stroke-width="1.5"/>` : ''}
+        ${comp.type === 'elec_pb_no' ? `<polyline points="4,26 4,34 15,34" fill="none" stroke="#0284c7" stroke-width="1.4"/><line x1="4" y1="30" x2="17" y2="30" stroke="#0284c7" stroke-width="1.4" stroke-dasharray="2 2"/>` : ''}
+        ${comp.type === 'elec_limit_no' ? `<circle cx="13" cy="28" r="3.5" fill="#fef08a" stroke="#0f172a" stroke-width="1.3"/>` : ''}
+        <text x="29" y="33" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#0f172a">${comp.props.label || 'S'}</text>
       `;
     }
 
     case 'elec_pb_nc':
     case 'elec_limit_nc':
     case 'elec_contact_nc': {
-      const closed = !isRun || st.closed;
+      const closed = isRun ? st.closed : true;
       return `
         <line x1="22" y1="0" x2="22" y2="18" stroke="#0f172a" stroke-width="2"/>
         <line x1="22" y1="42" x2="22" y2="60" stroke="#0f172a" stroke-width="2"/>
-        <line x1="22" y1="18" x2="29" y2="18" stroke="#0f172a" stroke-width="1.8"/>
-        <circle cx="22" cy="42" r="2.2" fill="#0f172a"/>
+        <line x1="22" y1="18" x2="28" y2="18" stroke="#0f172a" stroke-width="2"/>
         ${closed
-          ? `<line x1="27" y1="17" x2="22" y2="42" stroke="#0f172a" stroke-width="2"/>`
-          : `<line x1="33" y1="19" x2="22" y2="42" stroke="#94a3b8" stroke-width="2"/>`
+          ? `<line x1="26" y1="16" x2="22" y2="42" stroke="#0f172a" stroke-width="2"/>`
+          : `<line x1="33" y1="18" x2="22" y2="42" stroke="#dc2626" stroke-width="2"/>`
         }
+        <text x="31" y="33" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#0f172a">${comp.props.label || 'S0'}</text>
       `;
     }
 
     case 'elec_relay': {
-      const on = isRun && st.energized;
+      const active = isRun && st.energized;
       return `
         <line x1="22" y1="0" x2="22" y2="16" stroke="#0f172a" stroke-width="2"/>
         <line x1="22" y1="44" x2="22" y2="60" stroke="#0f172a" stroke-width="2"/>
-        <rect x="8" y="16" width="28" height="28" fill="${on ? '#fef08a' : '#ffffff'}" stroke="${on ? '#ca8a04' : '#0f172a'}" stroke-width="2"/>
+        <rect x="8" y="16" width="28" height="28" fill="${active ? '#fef08a' : '#ffffff'}" stroke="${active ? '#ca8a04' : '#0f172a'}" stroke-width="2"/>
+        <text x="22" y="34" text-anchor="middle" font-size="10" font-family="JetBrains Mono" font-weight="bold" fill="#0f172a">${comp.props.label || 'K2'}</text>
       `;
     }
 
     case 'elec_solenoid': {
-      const on = isRun && st.energized;
+      const active = isRun && st.energized;
       return `
         <line x1="22" y1="0" x2="22" y2="16" stroke="#0f172a" stroke-width="2"/>
         <line x1="22" y1="44" x2="22" y2="60" stroke="#0f172a" stroke-width="2"/>
-        <rect x="8" y="16" width="28" height="28" fill="${on ? '#fecaca' : '#ffffff'}" stroke="${on ? '#dc2626' : '#0f172a'}" stroke-width="2"/>
+        <rect x="8" y="16" width="28" height="28" fill="${active ? '#fecaca' : '#ffffff'}" stroke="${active ? '#dc2626' : '#0f172a'}" stroke-width="2"/>
         <line x1="8" y1="44" x2="36" y2="16" stroke="#0f172a" stroke-width="1.6"/>
+        <text x="22" y="55" text-anchor="middle" font-size="9" font-family="JetBrains Mono" font-weight="bold" fill="#dc2626">${comp.props.label || 'Y1'}</text>
       `;
     }
-
-    default:
-      return `<rect x="0" y="0" width="${def.width}" height="${def.height}" fill="#fff" stroke="#000"/>`;
   }
+  return '';
 }
 
 function renderPorts() {
   const layer = document.getElementById('portsLayer');
-  let html = '';
+  if (appState.mode !== 'edit') {
+    layer.innerHTML = '';
+    return;
+  }
 
+  let html = '';
   appState.components.forEach(comp => {
     const def = CATALOG_MAP[comp.type];
     def.ports.forEach(port => {
-      const wx = comp.x + port.x;
-      const wy = comp.y + port.y;
-      const isSrc = appState.connectingFrom && appState.connectingFrom.compId === comp.id && appState.connectingFrom.portId === port.id;
-      const fill = isSrc ? '#22c55e' : (port.domain === 'electric' ? '#ef4444' : '#ea580c');
-      html += `<circle cx="${wx}" cy="${wy}" r="16" fill="transparent"
-        onmousedown="handlePortClick('${comp.id}', '${port.id}', event)"
-        ontouchstart="handlePortClick('${comp.id}', '${port.id}', event)"/>`;
-      html += `<circle cx="${wx}" cy="${wy}" r="5" fill="${fill}" stroke="#ffffff" stroke-width="1.5"
-        class="port-circle pointer-events-none"
-        onmouseenter="showPortTooltip('${port.name}', event)"
-        onmouseleave="hidePortTooltip()"/>`;
+      const px = comp.x + port.x;
+      const py = comp.y + port.y;
+      const isConnecting = appState.connectingFrom &&
+        appState.connectingFrom.compId === comp.id &&
+        appState.connectingFrom.portId === port.id;
+
+      const fill = isConnecting ? '#22c55e' : (port.domain === 'electric' ? '#dc2626' : '#0284c7');
+      const r = isConnecting ? 7.5 : 5.5;
+
+      html += `
+        <g onclick="handlePortClick('${comp.id}', '${port.id}', event)"
+           onmouseenter="showPortTooltip('${port.name}', event)"
+           onmouseleave="hidePortTooltip()">
+          <circle cx="${px}" cy="${py}" r="16" fill="transparent" class="cursor-crosshair"/>
+          <circle cx="${px}" cy="${py}" r="${r}" fill="${fill}" stroke="#ffffff" stroke-width="1.8" class="port-circle"/>
+        </g>
+      `;
     });
   });
 
@@ -1468,17 +1488,38 @@ function renderPorts() {
 
 /**
  * ============================================================================
- * CANVAS INTERACTIONS (MOUSE + TOUCH) & AUTO-NUMBERING
+ * CANVAS INTERACTION (PAN, ZOOM, DRAG & PORT-TO-PORT WIRING — MOUSE & TOUCH)
  * ============================================================================
  */
-let lastPinchDist = null;
-
 function screenToWorld(clientX, clientY) {
-  const rect = document.getElementById('schematicSvg').getBoundingClientRect();
+  const rect = document.getElementById('canvasWrapper').getBoundingClientRect();
   return {
     x: (clientX - rect.left - appState.view.panX) / appState.view.zoom,
     y: (clientY - rect.top - appState.view.panY) / appState.view.zoom
   };
+}
+
+function findNearestPortAtClient(clientX, clientY, maxScreenPx = 30) {
+  const rect = document.getElementById('canvasWrapper').getBoundingClientRect();
+  let best = null;
+  let bestDist = maxScreenPx;
+
+  appState.components.forEach(comp => {
+    const def = CATALOG_MAP[comp.type];
+    if (!def) return;
+    def.ports.forEach(port => {
+      const wx = comp.x + port.x;
+      const wy = comp.y + port.y;
+      const sx = rect.left + appState.view.panX + wx * appState.view.zoom;
+      const sy = rect.top + appState.view.panY + wy * appState.view.zoom;
+      const dist = Math.hypot(clientX - sx, clientY - sy);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        best = { compId: comp.id, portId: port.id, port };
+      }
+    });
+  });
+  return best;
 }
 
 function handleCompMouseDown(compId, event) {
@@ -1486,54 +1527,95 @@ function handleCompMouseDown(compId, event) {
   const comp = appState.components.find(c => c.id === compId);
   if (!comp) return;
 
-  appState.selectedId = compId;
-  appState.selectedType = 'comp';
-  renderInspector();
-
   if (appState.mode === 'run') {
-    if (comp.type === 'valve_4_2_sol') {
-      comp.state.manualPressed = true;
-    } else if (comp.type === 'elec_pb_no' || comp.type === 'elec_pb_nc') {
+    if (comp.type === 'elec_pb_no' || comp.type === 'elec_pb_nc') {
       comp.state.pressed = true;
+      renderAll();
+    } else if (comp.type === 'valve_4_2_sol') {
+      comp.state.manualPressed = true;
+      renderAll();
     }
-    renderAll();
     return;
   }
 
-  const world = screenToWorld(event.clientX, event.clientY);
+  appState.selectedId = compId;
+  appState.selectedType = 'comp';
+  const pt = screenToWorld(event.clientX, event.clientY);
   draggingComp = comp;
-  dragOffset = { x: world.x - comp.x, y: world.y - comp.y };
+  dragOffset = { x: pt.x - comp.x, y: pt.y - comp.y };
+  renderInspector();
   renderAll();
+}
+
+function handleCompMouseUp(compId, event) {
+  event.stopPropagation();
+  const comp = appState.components.find(c => c.id === compId);
+  if (!comp) return;
+
+  if (appState.mode === 'run') {
+    if (comp.type === 'elec_pb_no' || comp.type === 'elec_pb_nc') {
+      comp.state.pressed = false;
+      renderAll();
+    } else if (comp.type === 'valve_4_2_sol') {
+      comp.state.manualPressed = false;
+      renderAll();
+    }
+  }
 }
 
 function handleCompTouchStart(compId, event) {
   if (!event.touches || event.touches.length !== 1) return;
   const touch = event.touches[0];
 
-  // If user touched near any port in Edit Mode, prioritize port wiring over component drag
   if (appState.mode === 'edit') {
-    const hitPort = findNearestPortAtClient(touch.clientX, touch.clientY, 32);
-    if (hitPort) {
-      handlePortClick(hitPort.compId, hitPort.portId, event);
+    const nearPort = findNearestPortAtClient(touch.clientX, touch.clientY, 30);
+    if (nearPort) {
+      event.stopPropagation();
+      if (event.cancelable) event.preventDefault();
+      handlePortClick(nearPort.compId, nearPort.portId, event);
       return;
     }
   }
 
   event.stopPropagation();
   if (event.cancelable) event.preventDefault();
-  handleCompMouseDown(compId, {
-    stopPropagation: () => {},
-    clientX: touch.clientX,
-    clientY: touch.clientY
-  });
+  const comp = appState.components.find(c => c.id === compId);
+  if (!comp) return;
+
+  if (appState.mode === 'run') {
+    if (comp.type === 'elec_pb_no' || comp.type === 'elec_pb_nc') {
+      comp.state.pressed = true;
+      renderAll();
+    } else if (comp.type === 'valve_4_2_sol') {
+      comp.state.manualPressed = true;
+      renderAll();
+    }
+    return;
+  }
+
+  appState.selectedId = compId;
+  appState.selectedType = 'comp';
+  const pt = screenToWorld(touch.clientX, touch.clientY);
+  draggingComp = comp;
+  dragOffset = { x: pt.x - comp.x, y: pt.y - comp.y };
+  renderInspector();
+  renderAll();
 }
 
-function handleCompMouseUp(compId) {
+function handleCompTouchEnd(compId, event) {
+  event.stopPropagation();
   const comp = appState.components.find(c => c.id === compId);
-  if (!comp || appState.mode !== 'run') return;
-  if (comp.type === 'valve_4_2_sol') comp.state.manualPressed = false;
-  if (comp.type === 'elec_pb_no' || comp.type === 'elec_pb_nc') comp.state.pressed = false;
-  renderAll();
+  if (!comp) return;
+
+  if (appState.mode === 'run') {
+    if (comp.type === 'elec_pb_no' || comp.type === 'elec_pb_nc') {
+      comp.state.pressed = false;
+      renderAll();
+    } else if (comp.type === 'valve_4_2_sol') {
+      comp.state.manualPressed = false;
+      renderAll();
+    }
+  }
 }
 
 function handlePortClick(compId, portId, event) {
@@ -1545,12 +1627,12 @@ function handlePortClick(compId, portId, event) {
 
   const comp = appState.components.find(c => c.id === compId);
   if (!comp) return;
-  const portDef = CATALOG_MAP[comp.type].ports.find(p => p.id === portId);
-  const pos = getPortWorldPos(compId, portId);
+  const port = CATALOG_MAP[comp.type].ports.find(p => p.id === portId);
+  if (!port) return;
 
   if (!appState.connectingFrom) {
-    appState.connectingFrom = { compId, portId, domain: portDef.domain, x: pos.x, y: pos.y };
-    showDiagnostic(`Selected ${comp.props.label || comp.type} (${portDef.name}). Now tap destination port.`);
+    appState.connectingFrom = { compId, portId, domain: port.domain };
+    showDiagnostic(`Selected port "${port.name}". Now tap a destination port to connect.`);
     renderPorts();
     return;
   }
@@ -1563,74 +1645,129 @@ function handlePortClick(compId, portId, event) {
     return;
   }
 
-  if (appState.connectingFrom.domain !== portDef.domain) {
-    showDiagnostic(`Cannot connect ${appState.connectingFrom.domain.toUpperCase()} port to ${portDef.domain.toUpperCase()} terminal.`);
+  if (appState.connectingFrom.domain !== port.domain) {
+    showDiagnostic('Cannot connect a Hydraulic hose directly to a 24V Electrical wire!');
     appState.connectingFrom = null;
     document.getElementById('tempWireLayer').innerHTML = '';
     renderPorts();
     return;
   }
 
-  appState.connections.push({
-    id: 'conn_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+  const newConn = {
+    id: 'conn_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
     from: { compId: appState.connectingFrom.compId, portId: appState.connectingFrom.portId },
     to: { compId, portId },
     state: { energized: false, pressure: 0 }
-  });
+  };
+  appState.connections.push(newConn);
   appState.connectingFrom = null;
   document.getElementById('tempWireLayer').innerHTML = '';
   document.getElementById('diagBanner').classList.add('hidden');
   renderAll();
 }
 
-function findNearestPortAtClient(clientX, clientY, maxRadiusPx = 32) {
-  const rect = document.getElementById('schematicSvg').getBoundingClientRect();
-  let best = null;
-  let bestDist = maxRadiusPx;
-
-  appState.components.forEach(comp => {
-    const def = CATALOG_MAP[comp.type];
-    def.ports.forEach(port => {
-      const wx = comp.x + port.x;
-      const wy = comp.y + port.y;
-      const sx = rect.left + appState.view.panX + wx * appState.view.zoom;
-      const sy = rect.top + appState.view.panY + wy * appState.view.zoom;
-      const d = Math.hypot(clientX - sx, clientY - sy);
-      if (d <= bestDist) {
-        bestDist = d;
-        best = { compId: comp.id, portId: port.id };
-      }
-    });
-  });
-
-  return best;
-}
-
 function selectConnection(connId, event) {
-  event.stopPropagation();
+  if (event) {
+    event.stopPropagation();
+    if (event.cancelable) event.preventDefault();
+  }
   appState.selectedId = connId;
   appState.selectedType = 'conn';
   renderInspector();
   renderAll();
 }
 
+function updateFloatingSelectionBar() {
+  const bar = document.getElementById('floatingSelectionBar');
+  const nameEl = document.getElementById('floatingSelName');
+  if (!bar || !nameEl) return;
+
+  if (!appState.selectedId || appState.mode !== 'edit') {
+    bar.classList.add('hidden');
+    return;
+  }
+
+  if (appState.selectedType === 'comp') {
+    const comp = appState.components.find(c => c.id === appState.selectedId);
+    if (!comp) {
+      bar.classList.add('hidden');
+      return;
+    }
+    nameEl.textContent = comp.props.label || CATALOG_MAP[comp.type]?.name || 'Component';
+    bar.classList.remove('hidden');
+  } else if (appState.selectedType === 'conn') {
+    nameEl.textContent = 'Hose / Wire';
+    bar.classList.remove('hidden');
+  } else {
+    bar.classList.add('hidden');
+  }
+}
+
+function openSelectedInspector() {
+  switchRightPanel('inspector');
+  if (window.innerWidth < 1280) {
+    switchMobilePane('parts');
+  }
+}
+
 const canvasWrapper = document.getElementById('canvasWrapper');
+let lastPinchDist = null;
+
 canvasWrapper.addEventListener('mousedown', (e) => {
-  if (e.target.id === 'schematicSvg' || e.target.id === 'canvasWrapper') {
-    appState.selectedId = null;
-    appState.selectedType = null;
+  if (appState.connectingFrom) {
     appState.connectingFrom = null;
     document.getElementById('tempWireLayer').innerHTML = '';
     document.getElementById('diagBanner').classList.add('hidden');
-    isPanning = true;
-    panStart = { x: e.clientX - appState.view.panX, y: e.clientY - appState.view.panY };
+    renderPorts();
+    return;
+  }
+  appState.selectedId = null;
+  appState.selectedType = null;
+  renderInspector();
+  renderAll();
+  isPanning = true;
+  panStart = { x: e.clientX - appState.view.panX, y: e.clientY - appState.view.panY };
+});
+
+canvasWrapper.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    isPanning = false;
+    draggingComp = null;
+    lastPinchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    return;
+  }
+  if (e.touches.length === 1) {
+    const touch = e.touches[0];
+    if (appState.mode === 'edit') {
+      const nearPort = findNearestPortAtClient(touch.clientX, touch.clientY, 30);
+      if (nearPort) {
+        if (e.cancelable) e.preventDefault();
+        handlePortClick(nearPort.compId, nearPort.portId, e);
+        return;
+      }
+    }
+    if (appState.connectingFrom) {
+      appState.connectingFrom = null;
+      document.getElementById('tempWireLayer').innerHTML = '';
+      document.getElementById('diagBanner').classList.add('hidden');
+      renderPorts();
+      return;
+    }
+    appState.selectedId = null;
+    appState.selectedType = null;
     renderInspector();
     renderAll();
+    isPanning = true;
+    panStart = { x: touch.clientX - appState.view.panX, y: touch.clientY - appState.view.panY };
   }
-});
+}, { passive: false });
 
 window.addEventListener('mousemove', (e) => {
   mousePosWorld = screenToWorld(e.clientX, e.clientY);
+
   if (draggingComp && appState.mode === 'edit') {
     draggingComp.x = Math.round((mousePosWorld.x - dragOffset.x) / GRID_SIZE) * GRID_SIZE;
     draggingComp.y = Math.round((mousePosWorld.y - dragOffset.y) / GRID_SIZE) * GRID_SIZE;
@@ -1640,145 +1777,94 @@ window.addEventListener('mousemove', (e) => {
     appState.view.panY = e.clientY - panStart.y;
     applyViewportTransform();
   } else if (appState.connectingFrom) {
-    const p1 = appState.connectingFrom;
-    const p2 = mousePosWorld;
-    const midY = (p1.y + p2.y) / 2;
-    document.getElementById('tempWireLayer').innerHTML =
-      `<path d="M ${p1.x} ${p1.y} L ${p1.x} ${midY} L ${p2.x} ${midY} L ${p2.x} ${p2.y}" fill="none" stroke="#0ea5e9" stroke-width="2.2" stroke-dasharray="5 4"/>`;
+    const p1 = getPortWorldPos(appState.connectingFrom.compId, appState.connectingFrom.portId);
+    const midY = (p1.y + mousePosWorld.y) / 2;
+    const d = `M ${p1.x} ${p1.y} L ${p1.x} ${midY} L ${mousePosWorld.x} ${midY} L ${mousePosWorld.x} ${mousePosWorld.y}`;
+    document.getElementById('tempWireLayer').innerHTML = `<path d="${d}" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-dasharray="5 3"/>`;
   }
 });
+
+window.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && lastPinchDist !== null) {
+    if (e.cancelable) e.preventDefault();
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    const factor = dist / lastPinchDist;
+    lastPinchDist = dist;
+    zoomCanvas(factor);
+    return;
+  }
+
+  if (e.touches.length !== 1) return;
+  const touch = e.touches[0];
+  mousePosWorld = screenToWorld(touch.clientX, touch.clientY);
+
+  if (draggingComp && appState.mode === 'edit') {
+    if (e.cancelable) e.preventDefault();
+    draggingComp.x = Math.round((mousePosWorld.x - dragOffset.x) / GRID_SIZE) * GRID_SIZE;
+    draggingComp.y = Math.round((mousePosWorld.y - dragOffset.y) / GRID_SIZE) * GRID_SIZE;
+    renderAll();
+  } else if (isPanning) {
+    if (e.cancelable) e.preventDefault();
+    appState.view.panX = touch.clientX - panStart.x;
+    appState.view.panY = touch.clientY - panStart.y;
+    applyViewportTransform();
+  }
+}, { passive: false });
 
 window.addEventListener('mouseup', () => {
   draggingComp = null;
   isPanning = false;
-  if (appState.mode === 'run') {
-    appState.components.forEach(c => {
-      c.state.manualPressed = false;
-      c.state.pressed = false;
-    });
-    renderAll();
-  }
 });
 
-// Touch Pan, Drag & Two-Finger Pinch Zoom for Mobile / Tablet
-canvasWrapper.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 2) {
-    draggingComp = null;
-    isPanning = false;
-    const dx = e.touches[0].clientX - e.touches[1].clientX;
-    const dy = e.touches[0].clientY - e.touches[1].clientY;
-    lastPinchDist = Math.hypot(dx, dy);
-    return;
-  }
-  if (e.touches.length === 1) {
-    const t = e.touches[0];
-    if (appState.mode === 'edit') {
-      const hitPort = findNearestPortAtClient(t.clientX, t.clientY, 32);
-      if (hitPort) {
-        handlePortClick(hitPort.compId, hitPort.portId, e);
-        return;
-      }
-    }
-    if (e.target.id === 'schematicSvg' || e.target.id === 'canvasWrapper') {
-      appState.selectedId = null;
-      appState.selectedType = null;
-      appState.connectingFrom = null;
-      document.getElementById('tempWireLayer').innerHTML = '';
-      document.getElementById('diagBanner').classList.add('hidden');
-      isPanning = true;
-      panStart = { x: t.clientX - appState.view.panX, y: t.clientY - appState.view.panY };
-      renderInspector();
-      renderAll();
-    }
-  }
-}, { passive: false });
-
-canvasWrapper.addEventListener('touchmove', (e) => {
-  if (e.touches.length === 2 && lastPinchDist) {
-    e.preventDefault();
-    const dx = e.touches[0].clientX - e.touches[1].clientX;
-    const dy = e.touches[0].clientY - e.touches[1].clientY;
-    const dist = Math.hypot(dx, dy);
-    zoomCanvas(dist / lastPinchDist);
-    lastPinchDist = dist;
-    return;
-  }
-  if (e.touches.length === 1) {
-    const t = e.touches[0];
-    mousePosWorld = screenToWorld(t.clientX, t.clientY);
-    if (draggingComp && appState.mode === 'edit') {
-      e.preventDefault();
-      draggingComp.x = Math.round((mousePosWorld.x - dragOffset.x) / GRID_SIZE) * GRID_SIZE;
-      draggingComp.y = Math.round((mousePosWorld.y - dragOffset.y) / GRID_SIZE) * GRID_SIZE;
-      renderAll();
-    } else if (isPanning) {
-      e.preventDefault();
-      appState.view.panX = t.clientX - panStart.x;
-      appState.view.panY = t.clientY - panStart.y;
-      applyViewportTransform();
-    }
-  }
-}, { passive: false });
-
-canvasWrapper.addEventListener('touchend', () => {
+window.addEventListener('touchend', () => {
   draggingComp = null;
   isPanning = false;
   lastPinchDist = null;
   if (appState.mode === 'run') {
+    let changed = false;
     appState.components.forEach(c => {
-      c.state.manualPressed = false;
-      c.state.pressed = false;
+      if (c.state?.pressed) { c.state.pressed = false; changed = true; }
+      if (c.state?.manualPressed) { c.state.manualPressed = false; changed = true; }
     });
-    renderAll();
+    if (changed) renderAll();
   }
 });
 
-function switchMobilePane(pane) {
-  const left = document.getElementById('leftProblemPane');
-  const center = document.getElementById('centerCanvasPane');
-  const right = document.getElementById('rightControlPane');
-
-  left.classList.toggle('hidden', pane !== 'task');
-  left.classList.toggle('flex', pane === 'task');
-  center.classList.toggle('hidden', pane !== 'canvas');
-  center.classList.toggle('flex', pane === 'canvas');
-  right.classList.toggle('hidden', pane !== 'parts');
-  right.classList.toggle('flex', pane === 'parts');
-
-  const activeCls = 'py-2.5 text-sky-400 border-b-2 border-sky-400 bg-slate-900/60 flex items-center justify-center gap-1 cursor-pointer';
-  const idleCls = 'py-2.5 text-slate-400 border-b-2 border-transparent flex items-center justify-center gap-1 cursor-pointer';
-  document.getElementById('mTabTask').className = pane === 'task' ? activeCls : idleCls;
-  document.getElementById('mTabCanvas').className = pane === 'canvas' ? activeCls : idleCls;
-  document.getElementById('mTabParts').className = pane === 'parts' ? activeCls : idleCls;
-}
+canvasWrapper.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoomCanvas(e.deltaY < 0 ? 1.08 : 0.92);
+}, { passive: false });
 
 function applyViewportTransform() {
-  document.getElementById('viewportGroup').setAttribute(
-    'transform',
-    `translate(${appState.view.panX}, ${appState.view.panY}) scale(${appState.view.zoom})`
-  );
+  document.getElementById('viewportGroup').setAttribute('transform', `translate(${appState.view.panX}, ${appState.view.panY}) scale(${appState.view.zoom})`);
   document.getElementById('zoomLabel').textContent = Math.round(appState.view.zoom * 100) + '%';
 }
 
 function zoomCanvas(factor) {
-  appState.view.zoom = Math.max(0.45, Math.min(2.0, appState.view.zoom * factor));
+  appState.view.zoom = Math.max(0.35, Math.min(2.2, appState.view.zoom * factor));
   applyViewportTransform();
 }
 
 function resetView() {
-  appState.view = window.innerWidth < 640
-    ? { panX: 10, panY: 10, zoom: 0.56 }
-    : { panX: 25, panY: 15, zoom: 1.0 };
+  const isPhone = window.innerWidth < 640;
+  const isTablet = window.innerWidth >= 640 && window.innerWidth < 1280;
+  appState.view = isPhone
+    ? { panX: 12, panY: 12, zoom: 0.56 }
+    : isTablet
+      ? { panX: 20, panY: 15, zoom: 0.85 }
+      : { panX: 25, panY: 15, zoom: 1.0 };
   applyViewportTransform();
 }
 
 function deleteSelected() {
-  if (appState.mode !== 'edit' || !appState.selectedId) return;
+  if (!appState.selectedId) return;
   if (appState.selectedType === 'comp') {
-    const id = appState.selectedId;
-    appState.components = appState.components.filter(c => c.id !== id);
-    appState.connections = appState.connections.filter(cn => cn.from.compId !== id && cn.to.compId !== id);
-  } else {
+    appState.components = appState.components.filter(c => c.id !== appState.selectedId);
+    appState.connections = appState.connections.filter(cn => cn.from.compId !== appState.selectedId && cn.to.compId !== appState.selectedId);
+  } else if (appState.selectedType === 'conn') {
     appState.connections = appState.connections.filter(cn => cn.id !== appState.selectedId);
   }
   appState.selectedId = null;
@@ -1788,18 +1874,17 @@ function deleteSelected() {
 }
 
 function showDiagnostic(msg) {
-  const b = document.getElementById('diagBanner');
   document.getElementById('diagText').textContent = msg;
-  b.classList.remove('hidden');
+  document.getElementById('diagBanner').classList.remove('hidden');
 }
 
 function showPortTooltip(text, event) {
-  const tt = document.getElementById('portTooltip');
+  const tip = document.getElementById('portTooltip');
   const rect = canvasWrapper.getBoundingClientRect();
-  tt.textContent = text;
-  tt.style.left = (event.clientX - rect.left + 12) + 'px';
-  tt.style.top = (event.clientY - rect.top - 22) + 'px';
-  tt.classList.remove('hidden');
+  tip.textContent = text;
+  tip.style.left = (event.clientX - rect.left + 12) + 'px';
+  tip.style.top = (event.clientY - rect.top - 10) + 'px';
+  tip.classList.remove('hidden');
 }
 
 function hidePortTooltip() {
@@ -1808,143 +1893,174 @@ function hidePortTooltip() {
 
 /**
  * ============================================================================
- * UNIQUE AUTO-TAGGING FOR SOLENOIDS, VALVES, CYLINDERS & RELAYS
+ * MOBILE PANE SWITCHER, COMPONENT LIBRARY, INSPECTOR & TELEMETRY
  * ============================================================================
  */
-function getNextUniqueSolenoidTag() {
-  const used = new Set();
-  appState.components.forEach(c => {
-    if (c.props.solA) used.add(c.props.solA.trim().toUpperCase());
-    if (c.props.solB) used.add(c.props.solB.trim().toUpperCase());
-    if (c.type === 'elec_solenoid' && c.props.label) used.add(c.props.label.trim().toUpperCase());
+function switchMobilePane(pane) {
+  const leftPane = document.getElementById('leftProblemPane');
+  const centerPane = document.getElementById('centerCanvasPane');
+  const rightPane = document.getElementById('rightControlPane');
+  const mTask = document.getElementById('mTabTask');
+  const mCanvas = document.getElementById('mTabCanvas');
+  const mParts = document.getElementById('mTabParts');
+
+  const activeCls = 'py-2.5 text-sky-400 border-b-2 border-sky-400 bg-slate-900/60 flex items-center justify-center gap-1 cursor-pointer';
+  const inactiveCls = 'py-2.5 text-slate-400 border-b-2 border-transparent flex items-center justify-center gap-1 cursor-pointer';
+
+  if (mTask) mTask.className = pane === 'task' ? activeCls : inactiveCls;
+  if (mCanvas) mCanvas.className = pane === 'canvas' ? activeCls : inactiveCls;
+  if (mParts) mParts.className = pane === 'parts' ? activeCls : inactiveCls;
+
+  if (window.innerWidth >= 1280) {
+    leftPane.classList.remove('hidden');
+    centerPane.classList.remove('hidden');
+    rightPane.classList.remove('hidden');
+    return;
+  }
+
+  leftPane.classList.toggle('hidden', pane !== 'task');
+  leftPane.classList.toggle('flex', pane === 'task');
+  centerPane.classList.toggle('hidden', pane !== 'canvas');
+  centerPane.classList.toggle('flex', pane === 'canvas');
+  rightPane.classList.toggle('hidden', pane !== 'parts');
+  rightPane.classList.toggle('flex', pane === 'parts');
+}
+
+function switchRightPanel(tab) {
+  const libBtn = document.getElementById('rTabLib');
+  const inspBtn = document.getElementById('rTabInsp');
+  const libPane = document.getElementById('rightLibraryPane');
+  const inspPane = document.getElementById('rightInspectorPane');
+
+  if (tab === 'library') {
+    libBtn.className = 'py-2.5 text-sky-400 border-b-2 border-sky-400 cursor-pointer';
+    inspBtn.className = 'py-2.5 text-slate-400 hover:text-white cursor-pointer';
+    libPane.classList.remove('hidden');
+    inspPane.classList.add('hidden');
+  } else {
+    inspBtn.className = 'py-2.5 text-sky-400 border-b-2 border-sky-400 cursor-pointer';
+    libBtn.className = 'py-2.5 text-slate-400 hover:text-white cursor-pointer';
+    inspPane.classList.remove('hidden');
+    libPane.classList.add('hidden');
+  }
+}
+
+function buildComponentLibraryPane() {
+  const container = document.getElementById('rightLibraryPane');
+  const categories = [...new Set(COMPONENT_CATALOG.map(c => c.category))];
+  let html = '';
+
+  categories.forEach(cat => {
+    const items = COMPONENT_CATALOG.filter(c => c.category === cat);
+    html += `
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400 mb-1.5 px-1">${cat}</div>
+        <div class="space-y-1">
+          ${items.map(item => `
+            <button onclick="addComponentToCanvas('${item.type}')"
+              class="w-full text-left px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-xs text-slate-200 flex items-center justify-between transition cursor-pointer">
+              <span class="truncate font-medium">${item.name}</span>
+              <span class="text-sky-400 font-bold text-sm ml-2">+</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
   });
-  let idx = 1;
-  while (used.has(`Y${idx}`)) idx++;
-  return `Y${idx}`;
+
+  container.innerHTML = html;
+}
+
+function getNextUniqueTag(prefix, existingSet) {
+  let n = 1;
+  while (existingSet.has(`${prefix}${n}`)) n++;
+  return `${prefix}${n}`;
 }
 
 function addComponentToCanvas(type) {
-  if (appState.mode !== 'edit') resetSimulation();
+  if (appState.mode === 'run') resetSimulation();
   const def = CATALOG_MAP[type];
-  const props = { ...def.defaultProps };
+  if (!def) return;
 
-  // Auto-increment solenoid tags (Y1, Y2, Y3, Y4...)
-  if (type === 'valve_4_2_sol') {
-    const usedV = new Set(appState.components.map(c => (c.props.label || '').toUpperCase()));
-    let vIdx = 1;
-    while (usedV.has(`${vIdx}V1`)) vIdx++;
-    props.label = `${vIdx}V1`;
-    props.solA = getNextUniqueSolenoidTag();
-  } else if (type === 'valve_4_3_double_sol') {
-    const usedV = new Set(appState.components.map(c => (c.props.label || '').toUpperCase()));
-    let vIdx = 1;
-    while (usedV.has(`${vIdx}V1`)) vIdx++;
-    props.label = `${vIdx}V1`;
-    const firstY = getNextUniqueSolenoidTag();
-    props.solA = firstY;
-    const num = parseInt(firstY.replace('Y', ''), 10) || 1;
-    const used = new Set();
-    appState.components.forEach(c => {
-      if (c.props.solA) used.add(c.props.solA.toUpperCase());
-      if (c.props.solB) used.add(c.props.solB.toUpperCase());
-    });
-    used.add(firstY);
-    let nextNum = num + 1;
-    while (used.has(`Y${nextNum}`)) nextNum++;
-    props.solB = `Y${nextNum}`;
+  const props = { ...def.defaultProps };
+  const usedLabels = new Set(appState.components.map(c => (c.props.label || '').toUpperCase()));
+  const usedSols = new Set();
+  appState.components.forEach(c => {
+    if (c.props.solA) usedSols.add(c.props.solA.toUpperCase());
+    if (c.props.solB) usedSols.add(c.props.solB.toUpperCase());
+    if (c.type === 'elec_solenoid' && c.props.label) usedSols.add(c.props.label.toUpperCase());
+  });
+
+  if (type === 'valve_4_2_sol' || type === 'valve_4_3_double_sol') {
+    const vCount = appState.components.filter(c => c.type.startsWith('valve_4_')).length + 1;
+    props.label = `${vCount}V1`;
+    props.solA = getNextUniqueTag('Y', usedSols);
+    usedSols.add(props.solA);
+    if (type === 'valve_4_3_double_sol') {
+      props.solB = getNextUniqueTag('Y', usedSols);
+    }
   } else if (type === 'elec_solenoid') {
-    const usedCoils = new Set(
-      appState.components.filter(c => c.type === 'elec_solenoid').map(c => (c.props.label || '').toUpperCase())
-    );
+    // Match an unassigned valve solenoid tag if available, otherwise allocate next Y#
     const valveSols = [];
     appState.components.forEach(c => {
       if (c.props.solA) valveSols.push(c.props.solA.toUpperCase());
       if (c.props.solB) valveSols.push(c.props.solB.toUpperCase());
     });
-    const unmatched = valveSols.find(s => !usedCoils.has(s));
-    if (unmatched) {
-      props.label = unmatched;
-    } else {
-      let yIdx = 1;
-      while (usedCoils.has(`Y${yIdx}`)) yIdx++;
-      props.label = `Y${yIdx}`;
-    }
+    const placedCoilTags = new Set(appState.components.filter(c => c.type === 'elec_solenoid').map(c => (c.props.label || '').toUpperCase()));
+    const unplaced = valveSols.find(tag => !placedCoilTags.has(tag));
+    props.label = unplaced || getNextUniqueTag('Y', placedCoilTags);
+  } else if (type === 'elec_relay') {
+    const relayLabels = new Set(appState.components.filter(c => c.type === 'elec_relay').map(c => (c.props.label || '').toUpperCase()));
+    props.label = getNextUniqueTag('K', relayLabels);
   } else if (type === 'cyl_double') {
-    const cylCount = appState.components.filter(c => c.type === 'cyl_double').length + 1;
-    props.label = `${cylCount}A`;
-    props.s1Tag = `S${cylCount * 2 - 1}`;
-    props.s2Tag = `S${cylCount * 2}`;
+    const cCount = appState.components.filter(c => c.type === 'cyl_double').length + 1;
+    props.label = `${cCount}A`;
+    props.s1Tag = `S${cCount * 2 - 1}`;
+    props.s2Tag = `S${cCount * 2}`;
+  } else if (usedLabels.has((props.label || '').toUpperCase()) && type !== 'dc_24v' && type !== 'dc_0v') {
+    const base = (props.label || 'X').replace(/[0-9]+$/, '');
+    props.label = getNextUniqueTag(base || 'X', usedLabels);
   }
 
+  const offset = (appState.components.length % 6) * 20;
+  const isElectric = def.domain === 'electric';
   const newComp = {
-    id: 'comp_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+    id: 'comp_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
     type,
-    x: 160 + (appState.components.length % 5) * 30,
-    y: 120 + (appState.components.length % 4) * 30,
+    x: (isElectric ? 460 : 120) + offset,
+    y: 140 + offset,
     props
   };
   initializeComponentRuntimeState(newComp);
   appState.components.push(newComp);
   appState.selectedId = newComp.id;
   appState.selectedType = 'comp';
+
+  if (window.innerWidth < 1280) {
+    switchMobilePane('canvas');
+  }
   renderInspector();
   renderAll();
-}
-
-/**
- * ============================================================================
- * RIGHT PANEL: LIBRARY & PROPERTY INSPECTOR
- * ============================================================================
- */
-function switchRightPanel(tab) {
-  const isLib = tab === 'library';
-  document.getElementById('rightLibraryPane').classList.toggle('hidden', !isLib);
-  document.getElementById('rightInspectorPane').classList.toggle('hidden', isLib);
-  document.getElementById('rTabLib').className = isLib
-    ? 'py-2.5 text-sky-400 border-b-2 border-sky-400 cursor-pointer'
-    : 'py-2.5 text-slate-400 hover:text-white cursor-pointer';
-  document.getElementById('rTabInsp').className = !isLib
-    ? 'py-2.5 text-sky-400 border-b-2 border-sky-400 cursor-pointer'
-    : 'py-2.5 text-slate-400 hover:text-white cursor-pointer';
-}
-
-function buildComponentLibraryPane() {
-  const pane = document.getElementById('rightLibraryPane');
-  const cats = [...new Set(COMPONENT_CATALOG.map(c => c.category))];
-  pane.innerHTML = cats.map(cat => `
-    <div>
-      <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400 mb-1">${cat}</div>
-      <div class="space-y-1">
-        ${COMPONENT_CATALOG.filter(c => c.category === cat).map(item => `
-          <button onclick="addComponentToCanvas('${item.type}'); switchMobilePane('canvas');"
-            class="w-full text-left px-3 py-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 flex justify-between items-center cursor-pointer">
-            <span class="truncate">${item.name}</span>
-            <span class="text-xs font-mono font-bold text-sky-400 ml-1">+</span>
-          </button>
-        `).join('')}
-      </div>
-    </div>
-  `).join('');
+  showDiagnostic(`Added ${def.name} (${props.label || ''}). Tap ports to connect.`);
 }
 
 function renderInspector() {
+  updateFloatingSelectionBar();
   const box = document.getElementById('inspectorContent');
   if (!appState.selectedId) {
-    box.innerHTML = `
-      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">
-        Tap any valve, cylinder, switch, or solenoid on the canvas to inspect or edit its label/tag.
-      </div>`;
+    box.innerHTML = `<div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Tap any component or hose/wire on the schematic to edit its tag, solenoid name, or delete it.</div>`;
     return;
   }
 
   if (appState.selectedType === 'conn') {
     box.innerHTML = `
-      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
-        <div class="text-xs font-bold text-sky-400">Selected Hose / Wire</div>
-        <button onclick="deleteSelected()" class="w-full py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer">
-          Remove Connection
+      <div class="bg-slate-950/90 border border-slate-700 rounded-xl p-3 space-y-2.5">
+        <div class="text-xs font-extrabold text-sky-400">Selected Hose / Electrical Wire</div>
+        <button onclick="deleteSelected()" class="w-full py-2 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer">
+          🗑 Delete Connection
         </button>
-      </div>`;
+      </div>
+    `;
     return;
   }
 
@@ -1952,310 +2068,302 @@ function renderInspector() {
   if (!comp) return;
   const def = CATALOG_MAP[comp.type];
 
-  let extraFields = '';
-  if (comp.type === 'valve_4_2_sol') {
-    extraFields += `
+  let fieldsHtml = `
+    <div>
+      <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Component Tag / Label</label>
+      <input type="text" value="${comp.props.label || ''}" oninput="updateCompProp('label', this.value)"
+        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-white focus:outline-none focus:border-sky-500"/>
+    </div>
+  `;
+
+  if (comp.type === 'valve_4_2_sol' || comp.type === 'valve_4_3_double_sol') {
+    fieldsHtml += `
       <div>
-        <label class="block text-[10px] font-bold uppercase text-slate-400">Solenoid Coil Tag</label>
-        <input type="text" value="${comp.props.solA || 'Y1'}" onchange="updateCompProp('${comp.id}', 'solA', this.value)"
-          class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-amber-300"/>
-      </div>`;
-  } else if (comp.type === 'valve_4_3_double_sol') {
-    extraFields += `
+        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Solenoid A Tag (Extend)</label>
+        <input type="text" value="${comp.props.solA || 'Y1'}" oninput="updateCompProp('solA', this.value)"
+          class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-amber-300 focus:outline-none focus:border-sky-500"/>
+      </div>
+    `;
+  }
+  if (comp.type === 'valve_4_3_double_sol') {
+    fieldsHtml += `
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Solenoid B Tag (Retract)</label>
+        <input type="text" value="${comp.props.solB || 'Y2'}" oninput="updateCompProp('solB', this.value)"
+          class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-amber-300 focus:outline-none focus:border-sky-500"/>
+      </div>
+    `;
+  }
+  if (comp.type === 'cyl_double') {
+    fieldsHtml += `
       <div class="grid grid-cols-2 gap-2">
         <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400">Left Solenoid</label>
-          <input type="text" value="${comp.props.solA || 'Y1'}" onchange="updateCompProp('${comp.id}', 'solA', this.value)"
-            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-amber-300"/>
+          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Home Sensor</label>
+          <input type="text" value="${comp.props.s1Tag || 'S1'}" oninput="updateCompProp('s1Tag', this.value)"
+            class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono font-bold text-emerald-300 focus:outline-none focus:border-sky-500"/>
         </div>
         <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400">Right Solenoid</label>
-          <input type="text" value="${comp.props.solB || 'Y2'}" onchange="updateCompProp('${comp.id}', 'solB', this.value)"
-            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-amber-300"/>
+          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">End Sensor</label>
+          <input type="text" value="${comp.props.s2Tag || 'S2'}" oninput="updateCompProp('s2Tag', this.value)"
+            class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono font-bold text-emerald-300 focus:outline-none focus:border-sky-500"/>
         </div>
-      </div>`;
-  } else if (comp.type === 'cyl_double') {
-    extraFields += `
-      <div class="grid grid-cols-2 gap-2">
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400">Home Sensor</label>
-          <input type="text" value="${comp.props.s1Tag || 'S1'}" onchange="updateCompProp('${comp.id}', 's1Tag', this.value)"
-            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-emerald-300"/>
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400">End Sensor</label>
-          <input type="text" value="${comp.props.s2Tag || 'S2'}" onchange="updateCompProp('${comp.id}', 's2Tag', this.value)"
-            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-emerald-300"/>
-        </div>
-      </div>`;
-  } else if (comp.type === 'flow_control') {
-    extraFields += `
+      </div>
+    `;
+  }
+  if (comp.type === 'flow_control') {
+    fieldsHtml += `
       <div>
-        <label class="block text-[10px] font-bold uppercase text-slate-400">Throttle Opening (%)</label>
-        <input type="number" min="5" max="100" value="${comp.props.opening || 35}" onchange="updateCompProp('${comp.id}', 'opening', Number(this.value))"
-          class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-sky-300"/>
-      </div>`;
+        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Throttle Opening (${comp.props.opening || 35}%)</label>
+        <input type="range" min="10" max="100" value="${comp.props.opening || 35}" oninput="updateCompProp('opening', Number(this.value)); renderInspector();"
+          class="w-full accent-sky-400"/>
+      </div>
+    `;
   }
 
   box.innerHTML = `
-    <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
-      <div class="text-xs font-extrabold text-sky-400">${def.name}</div>
+    <div class="bg-slate-950/90 border border-slate-700 rounded-xl p-3 space-y-2.5">
       <div>
-        <label class="block text-[10px] font-bold uppercase text-slate-400">Component Tag / Label</label>
-        <input type="text" value="${comp.props.label || ''}" onchange="updateCompProp('${comp.id}', 'label', this.value)"
-          class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white"/>
+        <div class="text-[10px] font-bold uppercase text-sky-400">${def.category}</div>
+        <div class="text-xs font-extrabold text-white">${def.name}</div>
       </div>
-      ${extraFields}
-      <button onclick="deleteSelected()" class="w-full py-1.5 rounded bg-rose-600/80 hover:bg-rose-600 text-xs font-bold text-white cursor-pointer">
-        Delete Component
+      ${fieldsHtml}
+      <button onclick="deleteSelected()" class="w-full py-2 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer mt-1">
+        🗑 Delete Component
       </button>
-    </div>`;
+    </div>
+  `;
 }
 
-function updateCompProp(compId, key, val) {
-  const comp = appState.components.find(c => c.id === compId);
+function updateCompProp(key, val) {
+  const comp = appState.components.find(c => c.id === appState.selectedId);
   if (!comp) return;
   comp.props[key] = val;
+  updateFloatingSelectionBar();
   renderAll();
 }
 
 function renderTelemetry() {
-  document.getElementById('simClock').textContent = appState.simTime.toFixed(2) + ' s';
+  const clock = document.getElementById('simClock');
+  if (clock) clock.textContent = appState.simTime.toFixed(2) + ' s';
+
   const list = document.getElementById('telemetryList');
+  if (!list) return;
+
   const cyls = appState.components.filter(c => c.type === 'cyl_double');
   if (cyls.length === 0) {
-    list.innerHTML = `<div class="text-slate-500">No actuators on canvas.</div>`;
+    list.innerHTML = `<div class="text-slate-500 text-[11px]">No actuators placed.</div>`;
     return;
   }
+
   list.innerHTML = cyls.map(c => {
     const stroke = Number(c.props.stroke) || 100;
     const pos = Math.round(c.state?.position || 0);
     const pct = Math.round((pos / stroke) * 100);
     return `
-      <div class="bg-slate-900 border border-slate-800 rounded-lg p-2 space-y-1">
-        <div class="flex justify-between">
-          <span class="font-bold text-white">${c.props.label || 'Cyl'}</span>
-          <span class="text-emerald-400">${pos} / ${stroke} mm (${pct}%)</span>
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+        <div class="flex justify-between text-[11px] font-bold text-slate-200 mb-1">
+          <span>Cyl ${c.props.label || '1A'}</span>
+          <span class="text-emerald-400">${pos}/${stroke} mm (${pct}%)</span>
         </div>
         <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-          <div class="h-full bg-emerald-500" style="width:${pct}%"></div>
+          <div class="h-full bg-emerald-400 transition-all duration-75" style="width:${pct}%"></div>
         </div>
-        <div class="flex justify-between text-[10px] text-slate-400">
-          <span>P_A: ${Math.round(c.state?.pressureA || 0)} bar</span>
-          <span>P_B: ${Math.round(c.state?.pressureB || 0)} bar</span>
-        </div>
-      </div>`;
+      </div>
+    `;
   }).join('');
 }
 
 /**
  * ============================================================================
- * CHALLENGE SELECTION, START/STOP TIMER & AUTO-VERIFICATION
+ * CHALLENGE MANAGEMENT, COUNTDOWN TIMER & AUTO-VERIFICATION ENGINE
  * ============================================================================
  */
+function formatMMSS(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const mins = String(Math.floor(s / 60)).padStart(2, '0');
+  const secs = String(s % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+function updateTimerDisplay() {
+  const el = document.getElementById('countdownDisplay');
+  const tag = document.getElementById('timerStateTag');
+  if (el) {
+    el.textContent = formatMMSS(appState.timerRemaining);
+    if (!appState.activityStarted) {
+      el.className = 'font-mono text-sm sm:text-base font-extrabold text-slate-400';
+    } else if (appState.timerRemaining <= 60) {
+      el.className = 'font-mono text-sm sm:text-base font-extrabold text-rose-400 animate-pulse';
+    } else {
+      el.className = 'font-mono text-sm sm:text-base font-extrabold text-emerald-400';
+    }
+  }
+  if (tag) {
+    if (!appState.activityStarted) {
+      tag.textContent = 'READY';
+      tag.className = 'px-1.5 py-0.5 rounded bg-slate-800 text-[9px] sm:text-[10px] font-bold text-slate-300';
+    } else if (appState.timerRunning) {
+      tag.textContent = 'ACTIVE';
+      tag.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-[9px] sm:text-[10px] font-bold text-emerald-300';
+    } else {
+      tag.textContent = 'FINISHED';
+      tag.className = 'px-1.5 py-0.5 rounded bg-amber-500/20 text-[9px] sm:text-[10px] font-bold text-amber-300';
+    }
+  }
+}
+
 function selectChallenge(taskId) {
-  const task = CHALLENGES[taskId];
-  if (!task) return;
-  appState.activeTaskId = taskId;
+  const task = CHALLENGES[taskId] || CHALLENGES.task1;
+  appState.activeTaskId = task.id;
   appState.activityStarted = false;
   appState.timerRunning = false;
   appState.timerRemaining = task.durationSec;
 
   document.getElementById('taskBadge').textContent = task.badge;
-  document.getElementById('taskDurationTag').textContent = Math.round(task.durationSec / 60) + ' Min';
+  document.getElementById('taskDurationTag').textContent = `${Math.round(task.durationSec / 60)} Min`;
   document.getElementById('taskTitle').textContent = task.title;
-  document.getElementById('taskProblemDesc').innerHTML = task.problem;
+  document.getElementById('taskProblemDesc').textContent = task.problem;
   document.getElementById('taskSequenceDisplay').textContent = task.sequenceLabel;
   document.getElementById('taskHardwareChecklist').innerHTML = task.requirements
-    .map(r => `<li class="flex items-start gap-1.5"><span class="text-sky-400 mt-0.5">•</span><span>${r}</span></li>`)
+    .map(r => `<li class="flex items-start gap-1.5"><span class="text-sky-400 font-bold">•</span><span>${r}</span></li>`)
     .join('');
 
   document.getElementById('overlayTaskTag').textContent = task.badge;
   document.getElementById('overlayTaskTitle').textContent = task.title;
-  document.getElementById('overlayTimeLimit').textContent = formatSeconds(task.durationSec);
+  document.getElementById('overlayTimeLimit').textContent = formatMMSS(task.durationSec);
   document.getElementById('overlaySeqTarget').textContent = task.sequenceLabel;
-
-  document.getElementById('attemptStatusBadge').textContent = 'Ready';
-  document.getElementById('attemptStatusBadge').className = 'px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold shrink-0';
   document.getElementById('startActivityOverlay').classList.remove('hidden');
 
+  const badge = document.getElementById('attemptStatusBadge');
+  badge.textContent = 'Ready';
+  badge.className = 'px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold shrink-0';
+
   loadTaskStarterBase();
-  updateCountdownDisplay();
+  updateTimerDisplay();
+}
+
+function startStudentActivity() {
+  appState.activityStarted = true;
+  appState.timerRunning = true;
+  document.getElementById('startActivityOverlay').classList.add('hidden');
+  const badge = document.getElementById('attemptStatusBadge');
+  badge.textContent = 'In Progress';
+  badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold shrink-0';
+  updateTimerDisplay();
+  showDiagnostic('Timer started! Build the electro-hydraulic circuit, click Simulate, and press S.');
 }
 
 function loadTaskStarterBase() {
-  const task = CHALLENGES[appState.activeTaskId];
+  const task = CHALLENGES[appState.activeTaskId] || CHALLENGES.task1;
   appState.components = JSON.parse(JSON.stringify(task.starter.components));
   appState.connections = JSON.parse(JSON.stringify(task.starter.connections));
   appState.selectedId = null;
   appState.selectedType = null;
+  appState.connectingFrom = null;
   clearDetectedSequence();
   resetSimulation();
   renderInspector();
 }
 
 function loadReferenceSolution() {
-  const task = CHALLENGES[appState.activeTaskId];
+  const task = CHALLENGES[appState.activeTaskId] || CHALLENGES.task1;
   appState.components = JSON.parse(JSON.stringify(task.solution.components));
   appState.connections = JSON.parse(JSON.stringify(task.solution.connections));
   appState.selectedId = null;
   appState.selectedType = null;
+  appState.connectingFrom = null;
   clearDetectedSequence();
   resetSimulation();
   renderInspector();
-  showDiagnostic('Reference solution loaded! Click "Simulate" and press Start (S) to observe the sequence.');
+  showDiagnostic('Reference Solution loaded! Click "Simulate" and press pushbutton "S" to watch the full sequence.');
 }
 
 function confirmRevealSolution() {
   loadReferenceSolution();
 }
 
-function startStudentActivity() {
-  if (!appState.activityStarted) {
-    const task = CHALLENGES[appState.activeTaskId];
-    appState.timerRemaining = task.durationSec;
-    appState.activityStarted = true;
-  }
-  appState.timerRunning = true;
-  switchMobilePane('canvas');
-  document.getElementById('startActivityOverlay').classList.add('hidden');
-  document.getElementById('attemptStatusBadge').textContent = 'In Progress';
-  document.getElementById('attemptStatusBadge').className = 'px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold shrink-0';
-  updateCountdownDisplay();
-}
-
-function formatSeconds(sec) {
-  const s = Math.max(0, Math.floor(sec));
-  const mm = String(Math.floor(s / 60)).padStart(2, '0');
-  const ss = String(s % 60).padStart(2, '0');
-  return `${mm}:${ss}`;
-}
-
-function updateCountdownDisplay() {
-  const disp = document.getElementById('countdownDisplay');
-  const tag = document.getElementById('timerStateTag');
-  disp.textContent = formatSeconds(appState.timerRemaining);
-  if (appState.timerRunning) {
-    disp.className = appState.timerRemaining < 60
-      ? 'font-mono text-sm sm:text-base font-extrabold text-rose-400 animate-pulse'
-      : 'font-mono text-sm sm:text-base font-extrabold text-emerald-400';
-    tag.textContent = 'RUNNING';
-    tag.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-[9px] sm:text-[10px] font-bold text-emerald-300';
-  } else if (appState.activityStarted) {
-    disp.className = 'font-mono text-sm sm:text-base font-extrabold text-amber-300';
-    tag.textContent = 'STOPPED';
-    tag.className = 'px-1.5 py-0.5 rounded bg-amber-500/20 text-[9px] sm:text-[10px] font-bold text-amber-300';
-  } else {
-    disp.className = 'font-mono text-sm sm:text-base font-extrabold text-slate-400';
-    tag.textContent = 'READY';
-    tag.className = 'px-1.5 py-0.5 rounded bg-slate-800 text-[9px] sm:text-[10px] font-bold text-slate-300';
-  }
-}
-
 function stopAndAutoCheck() {
   appState.timerRunning = false;
-  updateCountdownDisplay();
+  if (appState.mode === 'run') {
+    appState.mode = 'edit';
+    updateModePill();
+    renderAll();
+  }
+  updateTimerDisplay();
 
-  const task = CHALLENGES[appState.activeTaskId];
-  const elapsedSec = Math.max(1, Math.round(task.durationSec - appState.timerRemaining));
+  const task = CHALLENGES[appState.activeTaskId] || CHALLENGES.task1;
+  const elapsedSec = Math.max(1, task.durationSec - appState.timerRemaining);
   const mins = Math.floor(elapsedSec / 60);
   const secs = elapsedSec % 60;
   const timeTakenStr = `${mins}m ${String(secs).padStart(2, '0')}s`;
 
-  // Evaluate Hardware, Wiring & Sequence
+  const studentName = (document.getElementById('studentNameInput').value || '').trim() || 'Student Candidate';
+
   const cylCount = appState.components.filter(c => c.type === 'cyl_double').length;
-  const dcvCount = appState.components.filter(c => c.type === 'valve_4_2_sol' || c.type === 'valve_4_3_double_sol').length;
+  const solValveCount = appState.components.filter(c => c.type === 'valve_4_2_sol' || c.type === 'valve_4_3_double_sol').length;
   const hasPump = appState.components.some(c => c.type === 'hydraulic_pump');
-  const hasSolenoidCoil = appState.components.some(c => c.type === 'elec_solenoid');
-  const hasStartBtn = appState.components.some(c => c.type === 'elec_pb_no');
-  const hydWires = appState.connections.filter(cn => {
+  const has24V = appState.components.some(c => c.type === 'dc_24v') && appState.components.some(c => c.type === 'dc_0v');
+  const hasSolCoils = appState.components.filter(c => c.type === 'elec_solenoid').length >= 2;
+  const hydConnCount = appState.connections.filter(cn => {
     const fc = appState.components.find(c => c.id === cn.from.compId);
     return fc && CATALOG_MAP[fc.type].domain === 'hydraulic';
   }).length;
-  const elecWires = appState.connections.filter(cn => {
+  const elecConnCount = appState.connections.filter(cn => {
     const fc = appState.components.find(c => c.id === cn.from.compId);
     return fc && CATALOG_MAP[fc.type].domain === 'electric';
   }).length;
 
-  const targetSeq = task.targetSequence.join(' → ');
+  const targetStr = task.targetSequence.join(' → ');
   const detectedStr = appState.detectedSequence.join(' → ');
-  const seqMatched = detectedStr.includes(targetSeq);
+  const seqMatched = detectedStr.includes(targetStr);
 
-  let score = 0;
-  const checks = [];
+  const checks = [
+    { label: 'Hydraulic Power Pack (60 bar) & 2× Double-Acting Cylinders', pass: hasPump && cylCount >= 2, pts: 20 },
+    { label: '2× Solenoid-Operated Directional Control Valves Installed', pass: solValveCount >= 2, pts: 20 },
+    { label: 'Hydraulic Supply, Return & Actuator Piping Complete (≥ 8 hoses)', pass: hydConnCount >= 8, pts: 20 },
+    { label: '+24V / 0V Control Rails & Solenoid Ladder Wired', pass: has24V && hasSolCoils && elecConnCount >= 6, pts: 20 },
+    { label: `Live Motion Sequence Verified (${targetStr})`, pass: seqMatched, pts: 20 }
+  ];
 
-  if (hasPump && cylCount >= 2) {
-    score += 20;
-    checks.push({ ok: true, label: 'Hydraulic Power Pack & 2 Double-Acting Cylinders (1A, 2A)', pts: '+20' });
-  } else {
-    checks.push({ ok: false, label: 'Missing Hydraulic Power Pack or 2 Double-Acting Cylinders', pts: '0/20' });
-  }
+  const totalScore = checks.reduce((sum, item) => sum + (item.pass ? item.pts : 0), 0);
 
-  if (dcvCount >= 2) {
-    score += 20;
-    checks.push({ ok: true, label: `2 Solenoid Directional Control Valves Installed (${dcvCount} DCVs)`, pts: '+20' });
-  } else {
-    checks.push({ ok: false, label: `Requires 2 Solenoid DCVs (Found: ${dcvCount})`, pts: '0/20' });
-  }
+  const badge = document.getElementById('attemptStatusBadge');
+  badge.textContent = `Score: ${totalScore}/100`;
+  badge.className = totalScore >= 80
+    ? 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold shrink-0'
+    : 'px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold shrink-0';
 
-  if (hydWires >= 6) {
-    score += 15;
-    checks.push({ ok: true, label: `Hydraulic Power & Actuator Piping Complete (${hydWires} hoses)`, pts: '+15' });
-  } else {
-    checks.push({ ok: false, label: `Incomplete Hydraulic Piping (${hydWires} hoses connected)`, pts: '0/15' });
-  }
-
-  if (hasStartBtn && hasSolenoidCoil && elecWires >= 6) {
-    score += 15;
-    checks.push({ ok: true, label: `24V Electro-Hydraulic Control Ladder Wired (${elecWires} wires)`, pts: '+15' });
-  } else {
-    checks.push({ ok: false, label: `Incomplete 24V Electrical Control Ladder (${elecWires} wires)`, pts: '0/15' });
-  }
-
-  if (seqMatched) {
-    score += 30;
-    checks.push({ ok: true, label: `Live Simulated Sequence Verified: ${targetSeq}`, pts: '+30' });
-  } else {
-    checks.push({
-      ok: false,
-      label: `Target Sequence (${targetSeq}) not yet recorded in live simulation (Detected: ${detectedStr || 'None'})`,
-      pts: '0/30'
-    });
-  }
-
-  const studentName = (document.getElementById('studentNameInput').value || 'Student Candidate').trim();
-  const badge = document.getElementById('evalBadge');
-  badge.textContent = score >= 85 ? 'PASSED • VERIFIED' : (score >= 50 ? 'PARTIAL SOLUTION' : 'INCOMPLETE');
-  badge.className = score >= 85
+  document.getElementById('evalBadge').textContent = totalScore === 100 ? 'Passed • 100% Verified' : 'Assessment Completed';
+  document.getElementById('evalBadge').className = totalScore === 100
     ? 'px-2.5 py-0.5 rounded text-xs font-extrabold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
     : 'px-2.5 py-0.5 rounded text-xs font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/40';
-
   document.getElementById('evalHeading').textContent = `${studentName} — ${task.title}`;
 
   document.getElementById('evalScoreSummary').innerHTML = `
     <div>
       <div class="text-[10px] uppercase font-bold text-slate-400">Final Score</div>
-      <div class="font-mono text-3xl font-extrabold ${score >= 85 ? 'text-emerald-400' : 'text-amber-300'} mt-0.5">${score} / 100</div>
+      <div class="font-mono text-2xl sm:text-3xl font-extrabold ${totalScore >= 80 ? 'text-emerald-400' : 'text-amber-300'} mt-0.5">${totalScore}%</div>
     </div>
     <div>
-      <div class="text-[10px] uppercase font-bold text-slate-400">Time Taken</div>
-      <div class="font-mono text-3xl font-extrabold text-sky-400 mt-0.5">${timeTakenStr}</div>
+      <div class="text-[10px] uppercase font-bold text-slate-400">Total Time Taken</div>
+      <div class="font-mono text-2xl sm:text-3xl font-extrabold text-sky-400 mt-0.5">${timeTakenStr}</div>
     </div>
     <div>
       <div class="text-[10px] uppercase font-bold text-slate-400">Detected Sequence</div>
-      <div class="font-mono text-xs font-extrabold text-white mt-1.5">${detectedStr || 'Not Simulated'}</div>
+      <div class="font-mono text-xs font-extrabold ${seqMatched ? 'text-emerald-300' : 'text-rose-300'} mt-1">${detectedStr || 'None Recorded'}</div>
     </div>
   `;
 
   document.getElementById('evalChecklistDetails').innerHTML = checks.map(ch => `
-    <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-950 border ${ch.ok ? 'border-emerald-500/40 text-emerald-200' : 'border-rose-500/40 text-rose-200'}">
-      <span>${ch.ok ? '✅' : '⚠️'} ${ch.label}</span>
-      <span class="font-mono font-bold shrink-0">${ch.pts}</span>
+    <div class="flex items-center justify-between gap-2 bg-slate-950/90 border ${ch.pass ? 'border-emerald-500/30' : 'border-rose-500/30'} rounded-xl px-3 py-2">
+      <div class="flex items-center gap-2">
+        <span class="font-extrabold ${ch.pass ? 'text-emerald-400' : 'text-rose-400'}">${ch.pass ? '✓' : '✕'}</span>
+        <span class="text-slate-200">${ch.label}</span>
+      </div>
+      <span class="font-mono font-bold ${ch.pass ? 'text-emerald-300' : 'text-slate-500'}">${ch.pass ? ch.pts : 0}/${ch.pts}</span>
     </div>
   `).join('');
 
-  document.getElementById('attemptStatusBadge').textContent = `Submitted (${score}%)`;
-  document.getElementById('attemptStatusBadge').className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold shrink-0';
   document.getElementById('evaluationModal').classList.remove('hidden');
 }
 
@@ -2265,30 +2373,31 @@ function closeEvalModal() {
 
 /**
  * ============================================================================
- * MAIN ANIMATION & COUNTDOWN LOOP
+ * MAIN SIMULATION & COUNTDOWN LOOP
  * ============================================================================
  */
 let lastFrameTime = performance.now();
-let lastTimerTick = performance.now();
+let timerAccumulator = 0;
 
 function mainLoop(now) {
-  const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+  const rawDt = Math.min(0.05, (now - lastFrameTime) / 1000);
   lastFrameTime = now;
 
-  if (appState.timerRunning && now - lastTimerTick >= 1000) {
-    const elapsed = Math.floor((now - lastTimerTick) / 1000);
-    lastTimerTick += elapsed * 1000;
-    appState.timerRemaining = Math.max(0, appState.timerRemaining - elapsed);
-    updateCountdownDisplay();
-    if (appState.timerRemaining === 0) {
-      stopAndAutoCheck();
+  if (appState.timerRunning && appState.timerRemaining > 0) {
+    timerAccumulator += rawDt;
+    if (timerAccumulator >= 1.0) {
+      const wholeSec = Math.floor(timerAccumulator);
+      timerAccumulator -= wholeSec;
+      appState.timerRemaining = Math.max(0, appState.timerRemaining - wholeSec);
+      updateTimerDisplay();
+      if (appState.timerRemaining === 0) {
+        stopAndAutoCheck();
+      }
     }
-  } else if (!appState.timerRunning) {
-    lastTimerTick = now;
   }
 
   if (appState.mode === 'run') {
-    simulatePhysicsStep(dt);
+    simulatePhysicsStep(rawDt);
     renderAll();
   }
 
@@ -2297,21 +2406,24 @@ function mainLoop(now) {
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
-  else if (e.key === ' ') {
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    deleteSelected();
+  } else if (e.key === ' ') {
     e.preventDefault();
     setSimState(appState.mode === 'run' ? 'edit' : 'run');
   }
 });
 
-window.onload = function () {
+window.addEventListener('resize', () => {
+  if (window.innerWidth >= 1280) {
+    switchMobilePane('canvas');
+  }
+});
+
+window.onload = () => {
   buildComponentLibraryPane();
   selectChallenge('task1');
-  updateCountdownDisplay();
-  if (window.innerWidth < 640) {
-    appState.view = { panX: 10, panY: 10, zoom: 0.56 };
-    applyViewportTransform();
-  }
+  resetView();
   requestAnimationFrame(mainLoop);
 };
 </script>
