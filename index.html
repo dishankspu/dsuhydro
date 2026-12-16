@@ -240,7 +240,11 @@
         </div>
 
         <div class="flex items-center gap-1">
-          <button type="button" onclick="fitCircuitToScreen()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-[11px] cursor-pointer" title="Fit Circuit to Screen">Fit</button>
+          <button id="btnUndo" type="button" onclick="undoCanvasAction()" disabled
+            class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 font-bold text-[11px] cursor-pointer" title="Undo (Ctrl+Z)">↩ Undo</button>
+          <button id="btnRedo" type="button" onclick="redoCanvasAction()" disabled
+            class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 font-bold text-[11px] cursor-pointer" title="Redo (Ctrl+Y)">↪ Redo</button>
+          <button type="button" onclick="fitCircuitToScreen()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-[11px] ml-1 cursor-pointer" title="Fit Circuit to Screen">Fit</button>
           <button type="button" onclick="zoomCanvas(1.15)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer" title="Zoom In">+</button>
           <span id="zoomLabel" class="mono text-[11px] text-slate-300 px-1">100%</span>
           <button type="button" onclick="zoomCanvas(0.87)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer" title="Zoom Out">-</button>
@@ -739,8 +743,79 @@ const appState = {
   energizedNets: new Set(),
   energizedCoils: new Set(),
   activeSensors: new Set(),
-  detectedSequence: []
+  detectedSequence: [],
+  undoStack: [],
+  redoStack: []
 };
+
+function createCircuitSnapshot() {
+  return JSON.stringify({
+    components: appState.components.map(c => ({
+      id: c.id,
+      type: c.type,
+      x: c.x,
+      y: c.y,
+      label: c.label,
+      props: { ...(c.props || {}) }
+    })),
+    connections: appState.connections.map(cn => ({ ...cn }))
+  });
+}
+
+function recordHistoryState(clearRedo = true) {
+  const snap = createCircuitSnapshot();
+  if (appState.undoStack.length && appState.undoStack[appState.undoStack.length - 1] === snap) {
+    return;
+  }
+  appState.undoStack.push(snap);
+  if (appState.undoStack.length > 50) appState.undoStack.shift();
+  if (clearRedo) appState.redoStack = [];
+  updateUndoRedoButtons();
+}
+
+function applyCircuitSnapshot(snapStr) {
+  const data = JSON.parse(snapStr);
+  if (appState.mode === 'run') {
+    appState.mode = 'edit';
+    syncModeUI();
+  }
+  cancelActiveWiring();
+  appState.selectedId = null;
+  appState.selectedType = null;
+  appState.components = (data.components || []).map(c => ({
+    ...c,
+    props: { ...(c.props || {}) },
+    state: initCompState(c)
+  }));
+  appState.connections = (data.connections || []).map(cn => ({ ...cn }));
+  updateSelectionUI();
+  renderInspector();
+  renderAll();
+  updateUndoRedoButtons();
+  saveWorkspaceToStorage();
+}
+
+function undoCanvasAction() {
+  if (appState.undoStack.length <= 1) return;
+  const current = appState.undoStack.pop();
+  appState.redoStack.push(current);
+  const prev = appState.undoStack[appState.undoStack.length - 1];
+  applyCircuitSnapshot(prev);
+}
+
+function redoCanvasAction() {
+  if (!appState.redoStack.length) return;
+  const next = appState.redoStack.pop();
+  appState.undoStack.push(next);
+  applyCircuitSnapshot(next);
+}
+
+function updateUndoRedoButtons() {
+  const btnUndo = document.getElementById('btnUndo');
+  const btnRedo = document.getElementById('btnRedo');
+  if (btnUndo) btnUndo.disabled = appState.undoStack.length <= 1;
+  if (btnRedo) btnRedo.disabled = appState.redoStack.length === 0;
+}
 
 function saveWorkspaceToStorage() {
   try {
@@ -819,6 +894,9 @@ function loadWorkspaceFromStorage() {
 
     syncModeUI();
     updateSelectionUI();
+    appState.undoStack = [createCircuitSnapshot()];
+    appState.redoStack = [];
+    updateUndoRedoButtons();
     renderAll();
     return true;
   } catch (err) {
@@ -874,6 +952,9 @@ function selectChallenge(id) {
   syncModeUI();
   updateSelectionUI();
   updateSequenceUI();
+  appState.undoStack = [createCircuitSnapshot()];
+  appState.redoStack = [];
+  updateUndoRedoButtons();
   fitCircuitToScreen();
   renderAll();
   saveWorkspaceToStorage();
@@ -924,6 +1005,7 @@ function resetToTaskStarter() {
   syncModeUI();
   updateSelectionUI();
   updateSequenceUI();
+  recordHistoryState();
   fitCircuitToScreen();
   renderAll();
   saveWorkspaceToStorage();
@@ -947,6 +1029,7 @@ function loadReferenceSolution() {
   syncModeUI();
   updateSelectionUI();
   updateSequenceUI();
+  recordHistoryState();
   fitCircuitToScreen();
   renderAll();
   saveWorkspaceToStorage();
@@ -1816,6 +1899,7 @@ function nudgeSelected(dx, dy) {
   comp.x += dx;
   comp.y += dy;
   updateSelectionUI();
+  recordHistoryState();
   renderAll();
   saveWorkspaceToStorage();
 }
@@ -1892,6 +1976,7 @@ function handlePortClick(e, compId, portId, domain) {
       domain
     });
     cancelActiveWiring();
+    recordHistoryState();
     renderAll();
     saveWorkspaceToStorage();
   }
@@ -1946,6 +2031,7 @@ window.addEventListener('mouseup', () => {
   if (draggingComp && appState.mode === 'edit') {
     draggingComp.x = Math.round(draggingComp.x / 10) * 10;
     draggingComp.y = Math.round(draggingComp.y / 10) * 10;
+    recordHistoryState();
     renderAll();
     saveWorkspaceToStorage();
   }
@@ -2072,6 +2158,7 @@ canvasWrapper.addEventListener('touchend', e => {
   if (draggingComp && appState.mode === 'edit' && touchMoved) {
     draggingComp.x = Math.round(draggingComp.x / 10) * 10;
     draggingComp.y = Math.round(draggingComp.y / 10) * 10;
+    recordHistoryState();
     renderAll();
     saveWorkspaceToStorage();
   }
@@ -2145,6 +2232,7 @@ function deleteSelected() {
   appState.selectedId = null;
   appState.selectedType = null;
   updateSelectionUI();
+  recordHistoryState();
   renderAll();
   saveWorkspaceToStorage();
 }
@@ -2207,7 +2295,7 @@ function addComponentToCanvas(type) {
   appState.selectedType = 'comp';
 
   if (window.innerWidth < 1280) {
-    switchMobileTab('canvas');
+    switchMobileTab('canvas', true);
   }
   setTouchTool('move');
   updateSelectionUI();
@@ -2293,6 +2381,17 @@ function updateCompLabel(id, val) {
   if (c) {
     c.label = val.trim();
     updateSelectionUI();
+    recordHistoryState();
+    renderAll();
+    saveWorkspaceToStorage();
+  }
+}
+
+function updateCompProp(id, key, val) {
+  const c = appState.components.find(x => x.id === id);
+  if (c) {
+    c.props[key] = typeof val === 'string' ? val.trim() : val;
+    recordHistoryState();
     renderAll();
     saveWorkspaceToStorage();
   }
@@ -2333,7 +2432,7 @@ function renderTelemetry() {
 // ============================================================================
 // 10. RESPONSIVE MOBILE TABS & RIGHT TABS
 // ============================================================================
-function switchMobileTab(tab) {
+function switchMobileTab(tab, preserveZoom = false) {
   const left = document.getElementById('leftProblemPane');
   const center = document.getElementById('centerCanvasPane');
   const right = document.getElementById('rightPalettePane');
@@ -2362,7 +2461,11 @@ function switchMobileTab(tab) {
     center.classList.remove('hidden');
     center.classList.add('flex');
     bCanv.className = 'flex-1 py-2 px-2 rounded-lg text-xs font-extrabold bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5 shadow';
-    setTimeout(() => fitCircuitToScreen(), 50);
+    if (!preserveZoom) {
+      setTimeout(() => fitCircuitToScreen(), 50);
+    } else {
+      applyViewportTransform();
+    }
   }
 }
 
@@ -2402,6 +2505,16 @@ function mainLoop(now) {
 
 window.addEventListener('keydown', e => {
   if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    e.preventDefault();
+    undoCanvasAction();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+    e.preventDefault();
+    redoCanvasAction();
+    return;
+  }
   if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
   if (e.key === 'Escape') {
     cancelActiveWiring();
