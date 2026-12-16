@@ -112,20 +112,20 @@
 
     <!-- Simulation & Verification Controls -->
     <div class="flex items-center justify-between sm:justify-end gap-1 sm:gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 w-full lg:w-auto">
-      <button id="btnStartActivity" onclick="startStudentActivity()"
+      <button type="button" id="btnStartActivity" onclick="startStudentActivity(event)"
         class="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 shadow-lg transition cursor-pointer">
         <span>▶ Start</span>
       </button>
-      <button id="btnPlay" onclick="setSimState('run')" title="Run Circuit Simulation (Space)"
+      <button type="button" id="btnPlay" onclick="setSimState('run')" title="Run Circuit Simulation (Space)"
         class="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition cursor-pointer flex-1 sm:flex-initial">
         <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
         <span>Simulate</span>
       </button>
-      <button id="btnEditMode" onclick="resetSimulation()" title="Return to Wiring / Edit Mode"
-        class="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-slate-700 hover:bg-slate-600 text-white transition cursor-pointer">
+      <button type="button" id="btnEditMode" onclick="resetSimulation()" title="Return to Wiring / Edit Mode"
+        class="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white ring-2 ring-sky-400/60 transition cursor-pointer">
         <span>Edit</span>
       </button>
-      <button id="btnStopAndCheck" onclick="stopAndAutoCheck()" title="Stop Timer & Automatically Check Solution"
+      <button type="button" id="btnStopAndCheck" onclick="stopAndAutoCheck()" title="Stop Timer & Automatically Check Solution"
         class="flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 text-white shadow cursor-pointer flex-1 sm:flex-initial">
         <span>⏹ Stop &amp; Check</span>
       </button>
@@ -308,7 +308,6 @@
           </g>
         </svg>
 
-        <!-- Bottom Legend -->
         <!-- Floating Mobile/Touch Quick-Delete, Nudge & Edit Pill when a Part or Wire is Selected -->
         <div id="floatingSelectionBar" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" class="hidden absolute top-2.5 left-2.5 right-2.5 sm:left-auto sm:right-3 bg-slate-950/95 backdrop-blur border border-sky-500/70 rounded-2xl px-2.5 py-2 shadow-2xl z-20 flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
           <span id="floatingSelName" class="text-xs font-mono font-bold text-sky-300 max-w-[95px] truncate px-1">Selected</span>
@@ -876,18 +875,117 @@ function initializeComponentRuntimeState(comp) {
 function resetSimulation() {
   appState.mode = 'edit';
   appState.simTime = 0;
+  draggingComp = null;
+  isPanning = false;
+  appState.connectingFrom = null;
+  const tempLayer = document.getElementById('tempWireLayer');
+  if (tempLayer) tempLayer.innerHTML = '';
   appState.components.forEach(c => initializeComponentRuntimeState(c));
   appState.connections.forEach(conn => {
     conn.state = { energized: false, pressure: 0 };
   });
-  document.getElementById('diagBanner').classList.add('hidden');
+  const diag = document.getElementById('diagBanner');
+  if (diag) diag.classList.add('hidden');
   updateModePill();
   renderAll();
+  saveWorkspaceState();
+}
+
+const STORAGE_KEY = 'hydopneumsim_saved_workspace_v1';
+
+function saveWorkspaceState() {
+  try {
+    const payload = {
+      activeTaskId: appState.activeTaskId,
+      activityStarted: appState.activityStarted,
+      timerRemaining: appState.timerRemaining,
+      timerRunning: appState.timerRunning,
+      studentName: (document.getElementById('studentNameInput')?.value || ''),
+      components: appState.components.map(c => ({
+        id: c.id,
+        type: c.type,
+        x: c.x,
+        y: c.y,
+        props: c.props
+      })),
+      connections: appState.connections.map(cn => ({
+        id: cn.id,
+        from: cn.from,
+        to: cn.to
+      }))
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch (err) {
+    // Ignore storage quota or sandbox restrictions
+  }
+}
+
+function restoreWorkspaceState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved || !Array.isArray(saved.components) || saved.components.length === 0) return false;
+
+    const task = CHALLENGES[saved.activeTaskId] || CHALLENGES.task1;
+    appState.activeTaskId = task.id;
+    const sel = document.getElementById('challengeSelector');
+    if (sel) sel.value = task.id;
+
+    document.getElementById('taskBadge').textContent = task.badge;
+    document.getElementById('taskDurationTag').textContent = `${Math.round(task.durationSec / 60)} Min`;
+    document.getElementById('taskTitle').textContent = task.title;
+    document.getElementById('taskProblemDesc').textContent = task.problem;
+    document.getElementById('taskSequenceDisplay').textContent = task.sequenceLabel;
+    document.getElementById('taskHardwareChecklist').innerHTML = task.requirements
+      .map(r => `<li class="flex items-start gap-1.5"><span class="text-sky-400 font-bold">•</span><span>${r}</span></li>`)
+      .join('');
+
+    document.getElementById('overlayTaskTag').textContent = task.badge;
+    document.getElementById('overlayTaskTitle').textContent = task.title;
+    document.getElementById('overlayTimeLimit').textContent = formatMMSS(task.durationSec);
+    document.getElementById('overlaySeqTarget').textContent = task.sequenceLabel;
+
+    if (saved.studentName && document.getElementById('studentNameInput')) {
+      document.getElementById('studentNameInput').value = saved.studentName;
+    }
+
+    appState.activityStarted = !!saved.activityStarted;
+    appState.timerRemaining = typeof saved.timerRemaining === 'number' ? saved.timerRemaining : task.durationSec;
+    appState.timerRunning = !!saved.timerRunning && appState.timerRemaining > 0;
+
+    if (appState.activityStarted) {
+      document.getElementById('startActivityOverlay').classList.add('hidden');
+    } else {
+      document.getElementById('startActivityOverlay').classList.remove('hidden');
+    }
+
+    appState.components = saved.components;
+    appState.connections = Array.isArray(saved.connections) ? saved.connections : [];
+    appState.selectedId = null;
+    appState.selectedType = null;
+    appState.connectingFrom = null;
+    clearDetectedSequence();
+    resetSimulation();
+    updateTimerDisplay();
+    renderInspector();
+    fitCircuitToScreen();
+    return true;
+  } catch (err) {
+    return false;
+  }
 }
 
 function setSimState(newMode) {
+  if (newMode === 'edit') {
+    resetSimulation();
+    return;
+  }
   if (appState.mode === 'edit' && newMode === 'run') {
     appState.simTime = 0;
+    draggingComp = null;
+    isPanning = false;
+    cancelActiveWiring();
     clearDetectedSequence();
     appState.components.forEach(c => {
       if (!c.state) initializeComponentRuntimeState(c);
@@ -901,14 +999,21 @@ function setSimState(newMode) {
 function updateModePill() {
   const pill = document.getElementById('modeStatusPill');
   const toolGroup = document.getElementById('touchToolGroup');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnEdit = document.getElementById('btnEditMode');
+
   if (appState.mode === 'run') {
     pill.textContent = 'LIVE';
     pill.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono font-bold shrink-0';
     if (toolGroup) toolGroup.classList.add('opacity-40', 'pointer-events-none');
+    if (btnPlay) btnPlay.className = 'flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-emerald-500 text-slate-950 ring-2 ring-emerald-300 shadow transition cursor-pointer flex-1 sm:flex-initial';
+    if (btnEdit) btnEdit.className = 'flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-slate-700 hover:bg-sky-600 text-white transition cursor-pointer';
   } else {
     pill.textContent = 'EDIT';
     pill.className = 'px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 font-mono font-bold shrink-0';
     if (toolGroup) toolGroup.classList.remove('opacity-40', 'pointer-events-none');
+    if (btnPlay) btnPlay.className = 'flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition cursor-pointer flex-1 sm:flex-initial';
+    if (btnEdit) btnEdit.className = 'flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white ring-2 ring-sky-400/60 transition cursor-pointer';
   }
   updateFloatingSelectionBar();
 }
@@ -1716,6 +1821,7 @@ function handlePortClick(compId, portId, event) {
   appState.connections.push(newConn);
   cancelActiveWiring();
   renderAll();
+  saveWorkspaceState();
 }
 
 function selectConnection(connId, event) {
@@ -1766,6 +1872,7 @@ function nudgeSelected(dx, dy) {
   comp.x += dx;
   comp.y += dy;
   renderAll();
+  saveWorkspaceState();
 }
 
 function openSelectedInspector() {
@@ -1867,7 +1974,6 @@ window.addEventListener('touchmove', (e) => {
 
   if (draggingComp && appState.mode === 'edit') {
     if (e.cancelable) e.preventDefault();
-    // 8px dead-zone distinguishes a quick tap from an intentional drag
     if (!touchHasMoved && touchStartClient) {
       if (Math.hypot(touch.clientX - touchStartClient.x, touch.clientY - touchStartClient.y) < 8) {
         return;
@@ -1890,6 +1996,18 @@ window.addEventListener('mouseup', () => {
     draggingComp.x = Math.round(draggingComp.x / 10) * 10;
     draggingComp.y = Math.round(draggingComp.y / 10) * 10;
     renderAll();
+    saveWorkspaceState();
+  }
+  draggingComp = null;
+  isPanning = false;
+});
+
+window.addEventListener('touchend', () => {
+  if (draggingComp && appState.mode === 'edit' && touchHasMoved) {
+    draggingComp.x = Math.round(draggingComp.x / 10) * 10;
+    draggingComp.y = Math.round(draggingComp.y / 10) * 10;
+    renderAll();
+    saveWorkspaceState();
   }
   draggingComp = null;
   isPanning = false;
@@ -1980,6 +2098,7 @@ function deleteSelected() {
   appState.selectedType = null;
   renderInspector();
   renderAll();
+  saveWorkspaceState();
 }
 
 function showDiagnostic(msg) {
@@ -2109,7 +2228,6 @@ function addComponentToCanvas(type) {
       props.solB = getNextUniqueTag('Y', usedSols);
     }
   } else if (type === 'elec_solenoid') {
-    // Match an unassigned valve solenoid tag if available, otherwise allocate next Y#
     const valveSols = [];
     appState.components.forEach(c => {
       if (c.props.solA) valveSols.push(c.props.solA.toUpperCase());
@@ -2150,6 +2268,7 @@ function addComponentToCanvas(type) {
   }
   renderInspector();
   renderAll();
+  saveWorkspaceState();
   showDiagnostic(`Added ${def.name} (${props.label || ''}). Tap ports to connect.`);
 }
 
@@ -2249,6 +2368,7 @@ function updateCompProp(key, val) {
   comp.props[key] = val;
   updateFloatingSelectionBar();
   renderAll();
+  saveWorkspaceState();
 }
 
 function renderTelemetry() {
@@ -2365,6 +2485,7 @@ function startStudentActivity(e) {
   badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold shrink-0';
   updateTimerDisplay();
   fitCircuitToScreen();
+  saveWorkspaceState();
   showDiagnostic('Timer started! Use Move, Wire, or Pan tools on the bar above.');
 }
 
@@ -2379,6 +2500,7 @@ function loadTaskStarterBase() {
   resetSimulation();
   renderInspector();
   fitCircuitToScreen();
+  saveWorkspaceState();
 }
 
 function loadReferenceSolution() {
@@ -2392,6 +2514,7 @@ function loadReferenceSolution() {
   resetSimulation();
   renderInspector();
   fitCircuitToScreen();
+  saveWorkspaceState();
   showDiagnostic('Reference Solution loaded! Click "Simulate" and press pushbutton "S" to watch the full sequence.');
 }
 
@@ -2507,6 +2630,7 @@ function mainLoop(now) {
       timerAccumulator -= wholeSec;
       appState.timerRemaining = Math.max(0, appState.timerRemaining - wholeSec);
       updateTimerDisplay();
+      saveWorkspaceState();
       if (appState.timerRemaining === 0) {
         stopAndAutoCheck();
       }
@@ -2539,8 +2663,12 @@ window.addEventListener('resize', () => {
 
 window.onload = () => {
   buildComponentLibraryPane();
-  selectChallenge('task1');
-  resetView();
+  const nameInp = document.getElementById('studentNameInput');
+  if (nameInp) nameInp.addEventListener('input', saveWorkspaceState);
+  if (!restoreWorkspaceState()) {
+    selectChallenge('task1');
+    resetView();
+  }
   requestAnimationFrame(mainLoop);
 };
 </script>
